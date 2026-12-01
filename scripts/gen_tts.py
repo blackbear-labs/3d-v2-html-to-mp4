@@ -91,13 +91,16 @@ def mix_onto(base: Path, clip: Path, delay_ms: int, total_s: float, out: Path, g
         f"[1:a]adelay={delay}|{delay},volume={gain:.3f}[c];"
         f"[0:a][c]amix=inputs=2:normalize=0:duration=first:dropout_transition=0[o]"
     )
+    # ffmpeg menolak menulis ke file yang sama dengan input -> tulis ke sementara.
+    tmp = out.with_name(out.stem + ".mix.wav")
     run_ffmpeg(
         ["-i", str(base), "-i", str(clip),
          "-filter_complex", graph, "-map", "[o]",
          "-ac", "1", "-ar", str(SAMPLE_RATE), "-c:a", "pcm_s16le",
-         "-t", f"{total_s:.3f}", str(out)],
+         "-t", f"{total_s:.3f}", str(tmp)],
         f"mix {clip.name} @ {delay}ms",
     )
+    os.replace(tmp, out)
 
 
 # ─────────────────────────── edge-tts ───────────────────────────
@@ -287,7 +290,11 @@ def main() -> int:
                 path = SFX_DIR / f"{kind}.wav"
                 synth_sfx(kind, path)
                 cache[kind] = path
-            mix_onto(mix_path, cache[kind], start_ms, total_s, mix_path, gain=SFX_GAIN[kind])
+            try:
+                mix_onto(mix_path, cache[kind], start_ms, total_s, mix_path, gain=SFX_GAIN[kind])
+            except Exception as exc:  # noqa: BLE001 - SFX bersifat opsional
+                log(f"  sfx {kind} ✖ dilewati: {exc}")
+                continue
             report["sfx"].append({"kind": kind, "startMs": start_ms, "gain": SFX_GAIN[kind]})
             log(f"  sfx {kind:<12} @ {fmt(start_ms / 1000)} gain {SFX_GAIN[kind]}")
 

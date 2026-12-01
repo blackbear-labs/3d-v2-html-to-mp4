@@ -160,7 +160,7 @@ else:
     html = html[:insert_at] + "\n" + SNIPPET + "\n" + html[insert_at:]
     notes.append("hook   : disuntikkan ke <script type=module>")
 
-if "data-autoclaw-render" not in html:
+if '<style data-autoclaw-render' not in html:
     if "</head>" in html:
         html = html.replace("</head>", RENDER_CSS + "\n</head>", 1)
     else:

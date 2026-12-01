@@ -9,8 +9,9 @@
  *      tidak kena CORS file://)
  *   3. buka http://127.0.0.1:<port>/index.html?render=1 dengan Playwright Chromium
  *      (ANGLE + SwiftShader, tanpa GPU asli)
- *   4. untuk tiap frame panggil window.__renderAt(t) lalu screenshot PNG dan
- *      pipe langsung ke ffmpeg, digabung build/audio_master.wav
+ *   4. untuk tiap frame panggil window.__renderAt(t) lalu screenshot (JPEG q95 —
+ *      PNG terlalu lambat: ~2 s/frame vs ~0.2 s) dan pipe langsung ke ffmpeg,
+ *      digabung build/audio_master.wav
  *   5. tulis dist/output.mp4 (libx264, crf 20, yuv420p, faststart)
  *
  * Pemakaian:
@@ -44,6 +45,7 @@ const FPS = Number(cli('fps', process.env.FPS || 30));
 const CRF = String(cli('crf', process.env.CRF || 20));
 const PRESET = String(cli('preset', process.env.PRESET || 'medium'));
 const LIMIT = Number(cli('limit', process.env.MAX_FRAMES || 0)) || 0;
+const USE_PNG = flag('png') || process.env.FRAME_FORMAT === 'png';
 const OUT = resolve(ROOT, cli('out', process.env.OUT || 'dist/output.mp4'));
 const STORYBOARD = resolve(ROOT, 'build/storyboard.json');
 const AUDIO = resolve(ROOT, 'build/audio_master.wav');
@@ -195,7 +197,7 @@ async function main() {
 
     const ffArgs = [
       '-hide_banner', '-loglevel', 'error', '-y',
-      '-f', 'image2pipe', '-vcodec', 'png', '-r', String(FPS), '-i', '-',
+      '-f', 'image2pipe', '-vcodec', USE_PNG ? 'png' : 'mjpeg', '-r', String(FPS), '-i', '-',
     ];
     if (useAudio) ffArgs.push('-i', AUDIO);
     ffArgs.push(
@@ -219,7 +221,9 @@ async function main() {
       const tMs = Math.round((i / FPS) * 1000);
       await page.evaluate((ms) => window.__renderAt(ms), tMs);
 
-      const buffer = await page.screenshot({ type: 'png', caret: 'hide' });
+      const buffer = USE_PNG
+        ? await page.screenshot({ type: 'png', caret: 'hide' })
+        : await page.screenshot({ type: 'jpeg', quality: 95, caret: 'hide' });
       if (i === 0) firstFrameHash = createHash('sha1').update(buffer).digest('hex');
       if (i === midIndex) midFrameHash = createHash('sha1').update(buffer).digest('hex');
 

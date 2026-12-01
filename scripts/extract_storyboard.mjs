@@ -259,13 +259,21 @@ function deriveSfxTrigger(index, count, explicit) {
   return 'whoosh';
 }
 
+function resolveTotalMs(durationConst, unit, maxEndMs) {
+  if (durationConst === null || durationConst === undefined) return null;
+  if (durationConst >= 1000) return Math.round(durationConst); // >= 1 detik: sudah milidetik
+  if (maxEndMs && Math.abs(maxEndMs - durationConst * 1000) <= Math.max(1000, maxEndMs * 0.02)) {
+    return Math.round(durationConst * 1000);
+  }
+  if (maxEndMs && Math.abs(maxEndMs - durationConst) <= 2) return Math.round(durationConst);
+  return Math.round(toMs(durationConst, unit));
+}
+
 function buildSegments(raws, durationConst) {
   const starts = raws.map((r) => firstNum(r.start, r.from, r.t0, r.at, r.begin));
   const ends = raws.map((r) => firstNum(r.end, r.to, r.t1, r.finish));
   const durs = raws.map((r) => firstNum(r.duration, r.dur, r.length, r.seconds, r.sec));
   const hasTimeline = starts.some((n) => n !== null) || ends.some((n) => n !== null);
-
-  const rawTotal = durationConst ?? (ends.every((n) => n !== null) ? Math.max(...ends) : null);
 
   let unit;
   if (hasTimeline) {
@@ -277,7 +285,13 @@ function buildSegments(raws, durationConst) {
   // Durasi per-item bisa dalam satuan berbeda dari timeline (mis. mulai/detik + durasi/ms).
   const durUnit = hasTimeline ? unit : pickUnit(durs.filter((n) => n !== null), durationConst);
 
-  const fallbackDuration = rawTotal && raws.length ? (toMs(rawTotal, unit) / raws.length) : 3000;
+  const maxEndRaw = ends.filter((n) => n !== null);
+  const maxEndMs = maxEndRaw.length ? toMs(Math.max(...maxEndRaw), unit) : null;
+
+  const totalMsConst = resolveTotalMs(durationConst, unit, maxEndMs);
+  const fallbackDuration = totalMsConst && raws.length
+    ? Math.round(totalMsConst / raws.length)
+    : (maxEndMs && raws.length ? Math.round(maxEndMs / raws.length) : 3000);
 
   let cursor = 0;
   const segments = raws.map((raw, index) => {
@@ -321,7 +335,7 @@ function buildSegments(raws, durationConst) {
   });
 
   const maxEnd = segments.length ? segments[segments.length - 1].endMs : 0;
-  const totalDuration = durationConst ? Math.round(toMs(durationConst, unit)) : maxEnd;
+  const totalDuration = totalMsConst ?? maxEnd;
 
   return { segments, totalDuration, unit };
 }

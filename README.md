@@ -120,6 +120,8 @@ Actions → render-mp4 → Run workflow → isi width/height/fps/tts_voice
   Durasi master selalu dipotong tepat di `totalDuration`.
 - **SFX**: `hook_impact` (sub-bass drop), `whoosh` (noise sweep), `hum_low`
   (drone) disintesis dengan ffmpeg `aevalsrc`/`anoisesrc` — tanpa file aset.
+- **Frame pipe**: screenshot JPEG kualitas 95 dipipe ke `ffmpeg -f image2pipe -vcodec mjpeg`.
+  PNG ~8–10× lebih lambat di SwiftShader (≈2 s vs ≈0,2 s per frame 1080×1920).
 - **Video**: `libx264 -preset medium -crf 20 -pix_fmt yuv420p -movflags +faststart`,
   audio AAC 192 kbps 48 kHz stereo.
 
@@ -130,5 +132,5 @@ Actions → render-mp4 → Run workflow → isi width/height/fps/tts_voice
 | `window.__renderAt tidak tersedia` | HTML tidak punya hook dan bukan format yang dikenali. Jalankan `publish.sh` (menyuntikkan adaptor) atau tambahkan hook manual. |
 | Video gelap / frame identik | WebGL gagal di SwiftShader. Cek log `[page]` pada step render; pastikan tidak memakai `WebGPU`/fitur GL eksklusif. |
 | `edge-tts` gagal sesekali | Endpoint Microsoft tidak stabil; `gen_tts.py` tetap jalan dengan VO yang berhasil dan mencatat kegagalan di `build/tts_report.json`. |
-| Durasu audio tidak sama dengan video | `totalDuration` di `storyboard.json` diambil dari `DURATION`; pastikan segmen terakhir berakhir tepat di nilai itu. |
+| Durasi audio tidak sama dengan video | `totalDuration` di `storyboard.json` diambil dari `DURATION`; pastikan segmen terakhir berakhir tepat di nilai itu. |
 | Release gagal dibuat | Workflow butuh `permissions: contents: write`. |
