@@ -21,13 +21,12 @@
  * Variabel lingkungan: WIDTH, HEIGHT, FPS, OUT, MAX_FRAMES, SKIP_AUDIO, CRF, PRESET
  */
 import http from 'node:http';
-import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
-import { extname, resolve, sep } from 'node:path';
+import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, extname, resolve, sep } from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { dirname } from 'node:path';
 import { chromium } from 'playwright';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -124,6 +123,14 @@ async function main() {
   const storyboard = JSON.parse(readFileSync(STORYBOARD, 'utf8'));
   const totalMs = Math.round(Number(storyboard.totalDuration) || 0);
   if (totalMs <= 0) throw new Error('totalDuration tidak valid pada storyboard.json');
+
+  const htmlPath = resolve(ROOT, 'index.html');
+  if (storyboard.source?.sha256 && existsSync(htmlPath)) {
+    const current = createHash('sha256').update(readFileSync(htmlPath)).digest('hex');
+    if (current !== storyboard.source.sha256) {
+      console.warn('⚠ build/storyboard.json lebih lama dari index.html — jalankan ulang extract_storyboard.mjs.');
+    }
+  }
 
   const useAudio = !SKIP_AUDIO;
   if (useAudio && !existsSync(AUDIO)) {
