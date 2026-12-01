@@ -1,0 +1,19 @@
+{
+  "name": "3d-v2-html-to-mp4",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Fire-and-forget renderer: Three.js HTML episode (9:16) -> MP4 + TTS voice-over via GitHub Actions.",
+  "scripts": {
+    "storyboard": "node scripts/extract_storyboard.mjs",
+    "tts": "python scripts/gen_tts.py",
+    "render": "node scripts/render.mjs",
+    "build": "npm run storyboard && npm run tts && npm run render"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
