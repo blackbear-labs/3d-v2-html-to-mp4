@@ -1,0 +1,1459 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070512">
+<title>Ledakan Nuklir dan Radiasinya</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { height:100%; overflow:hidden; background:#070512; color:#f6f2ff;
+    font-family:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { display:grid; place-items:center; }
+  [hidden] { display:none !important; }
+
+  /* Bingkai 9:16: terpusat di desktop, penuh di HP */
+  #stage { position:relative; overflow:hidden; container-type:size; isolation:isolate;
+    width:min(100vw, calc(100vh * 9 / 16)); height:min(100vh, calc(100vw * 16 / 9));
+    border-radius:18px; box-shadow:0 20px 70px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.1); }
+  @supports (height:100dvh) {
+    #stage { width:min(100vw, calc(100dvh * 9 / 16)); height:min(100dvh, calc(100vw * 16 / 9)); }
+  }
+  @media (max-width:600px) and (orientation:portrait) {
+    #stage { width:100vw; height:100vh; height:100dvh; border-radius:0; }
+  }
+
+  .sky { position:absolute; inset:0; z-index:-2; opacity:0; }
+  #skyAtom  { background:radial-gradient(circle at 50% 40%, #2a1b5c, #0d0826 55%, #05030f); }
+  #skyDay   { background:linear-gradient(#27466f 0%, #6f8fae 34%, #e0b994 55%, #3a2b2a 100%); }
+  #skyBlast { background:linear-gradient(#1b1020 0%, #5a2a24 36%, #e0762c 57%, #2a1410 100%); }
+  #skyAsh   { background:linear-gradient(#15161d 0%, #3c3d45 38%, #8a7d6c 57%, #1d1a19 100%); }
+  #skyLab   { background:radial-gradient(circle at 50% 35%, #1d3358, #0c1730 55%, #060a17); }
+  canvas { position:absolute; inset:0; display:block; touch-action:none; }
+  #flash, #fade { position:absolute; inset:0; pointer-events:none; opacity:0; }
+  #flash { background:#fff6dd; }
+  #fade { background:#05030c; }
+  .shade { position:absolute; left:0; right:0; pointer-events:none; }
+  .shade.top { top:0; height:18%; background:linear-gradient(rgba(4,2,14,.75), transparent); }
+  .shade.bottom { bottom:0; height:40%; background:linear-gradient(transparent, rgba(4,2,14,.75)); }
+
+  header { position:absolute; left:5cqw; right:5cqw; top:calc(env(safe-area-inset-top, 0px) + 2.6cqh);
+    display:flex; justify-content:space-between; align-items:flex-start; gap:3cqw; pointer-events:none;
+    text-shadow:0 2px 8px rgba(0,0,0,.7); }
+  header h1 { font-size:clamp(14px, 5cqw, 25px); line-height:1.15; }
+  header p { font-size:clamp(10px, 2.7cqw, 13px); opacity:.85; }
+  #clock { font-variant-numeric:tabular-nums; font-size:clamp(11px, 3.2cqw, 15px); background:rgba(0,0,0,.45);
+    padding:.35em .7em; border-radius:99px; white-space:nowrap; }
+
+  .hud { position:absolute; left:5cqw; right:5cqw; top:calc(env(safe-area-inset-top, 0px) + 12.5cqh);
+    pointer-events:none; transition:opacity .4s; opacity:0; }
+  .hud.show { opacity:1; }
+  #chain { display:flex; justify-content:center; align-items:center; gap:2cqw; font-weight:700;
+    font-size:clamp(11px, 3.2cqw, 15px); }
+  #chain b { min-width:2.4em; text-align:center; padding:.25em .4em; border-radius:99px; background:rgba(255,255,255,.1);
+    border:1px solid rgba(255,255,255,.2); opacity:.45; }
+  #chain b.on { opacity:1; background:#6d3bd1; border-color:#c7a6ff; }
+  #protect { background:rgba(10,12,18,.76); border:1px solid rgba(255,255,255,.14); border-radius:12px; padding:2.4cqw 3cqw;
+    font-size:clamp(10px, 2.85cqw, 13.5px); }
+  #chips { display:flex; gap:2cqw; margin-bottom:.7em; }
+  #chips b { flex:1; text-align:center; padding:.4em .2em; border-radius:8px; background:#14603c; border:1px solid #5fe3a0;
+    opacity:.25; transition:opacity .4s; }
+  #chips b.on { opacity:1; }
+  .decay { display:grid; grid-template-columns:4.6em 1fr 4.6em; align-items:center; gap:.6em; line-height:1.5; }
+  .decay i { display:block; height:.65em; border-radius:4px; background:linear-gradient(90deg, #ffd36a, #ff7a3d); }
+  #protect small { display:block; opacity:.75; margin-top:.35em; font-size:.88em; }
+
+  #labels { position:absolute; inset:0; pointer-events:none; }
+  .label { position:absolute; left:0; top:0; opacity:0; transition:opacity .3s; white-space:nowrap;
+    font-size:clamp(10px, 2.9cqw, 14px); font-weight:600; }
+  .label.show { opacity:1; }
+  .label::before { content:""; position:absolute; left:-4px; top:-4px; width:8px; height:8px; border-radius:50%;
+    background:#fff; box-shadow:0 0 0 4px rgba(190,150,255,.45); }
+  .label span { position:absolute; left:10px; top:-1.9em; background:rgba(8,6,18,.85);
+    border:1px solid rgba(210,190,255,.4); border-radius:7px; padding:.22em .55em; }
+  .label.flip span { left:auto; right:10px; }
+  .label.center::before { display:none; }
+  .label.center span { left:0; top:-.9em; transform:translateX(-50%); }
+  .label.alpha span { background:#8d1f26; border-color:#ff8d8d; }
+  .label.beta span { background:#0c5878; border-color:#79dcff; }
+  .label.gamma span { background:#4c2391; border-color:#c9a2ff; }
+  .label.safe span { background:#0f6b35; border-color:#6ff0a0; }
+
+  #bottom { position:absolute; left:4cqw; right:4cqw; bottom:calc(env(safe-area-inset-bottom, 0px) + 1.8cqh);
+    display:flex; flex-direction:column; gap:1.2cqh; }
+  #caption { background:rgba(10,7,24,.82); border:1px solid rgba(255,255,255,.14); border-left:4px solid #b58cff;
+    border-radius:14px; padding:2.8cqw 3.8cqw; backdrop-filter:blur(8px); }
+  #caption.enter { animation:rise .5s ease both; }
+  @keyframes rise { from { opacity:0; transform:translateY(14px); } }
+  #chapter { font-size:clamp(10px, 2.7cqw, 13px); font-weight:700; color:#c9b2ff; font-variant-numeric:tabular-nums; }
+  #capTitle { font-size:clamp(14px, 4.4cqw, 20px); margin:.1em 0 .2em; line-height:1.2; }
+  #capText { font-size:clamp(11.5px, 3.25cqw, 15.5px); line-height:1.4; color:#e6defa; }
+  #capTip { margin-top:.5em; font-size:clamp(10.5px, 3cqw, 14px); font-weight:700; line-height:1.35;
+    color:#ffe3a3; background:rgba(255,160,30,.16); border-radius:8px; padding:.35em .6em; }
+
+  #progress { position:relative; height:22px; }
+  #bars { position:absolute; left:0; right:0; top:8px; height:6px; display:flex; gap:3px; }
+  #bars div { background:rgba(255,255,255,.25); border-radius:3px; overflow:hidden; }
+  #bars i { display:block; height:100%; width:0; background:linear-gradient(90deg, #c9a2ff, #ff8a3d); }
+  #seek { position:absolute; inset:0; width:100%; opacity:0; cursor:pointer; }
+  #progress:focus-within { outline:2px solid #c9a2ff; border-radius:6px; }
+
+  #controls { display:flex; align-items:center; gap:2.4cqw; }
+  button { display:inline-grid; place-items:center; min-width:40px; height:40px; padding:0 11px; border-radius:99px;
+    border:1px solid rgba(255,255,255,.2); background:rgba(18,12,40,.85); color:inherit; cursor:pointer;
+    font:600 12px system-ui, sans-serif; }
+  button:hover { background:rgba(64,44,112,.92); }
+  button:focus-visible { outline:2px solid #c9a2ff; outline-offset:2px; }
+  button svg { width:19px; height:19px; fill:currentColor; }
+  #play { background:#7442d8; border-color:#c2a0ff; min-width:48px; }
+  #play:hover { background:#8656e6; }
+  #autoCam { margin-left:auto; background:#0e5f73; }
+  #hideUi { margin-left:auto; }
+  #autoCam:not([hidden]) + #hideUi { margin-left:0; }
+  #stage.clean #controls, #stage.clean #progress { display:none; }
+
+  #loading { position:absolute; inset:0; display:grid; place-content:center; text-align:center; padding:8cqw;
+    background:#0a0718; z-index:5; font-size:14px; line-height:1.5; }
+</style>
+</head>
+<body>
+
+<main id="stage">
+  <div class="sky" id="skyAtom"></div>
+  <div class="sky" id="skyDay"></div>
+  <div class="sky" id="skyBlast"></div>
+  <div class="sky" id="skyAsh"></div>
+  <div class="sky" id="skyLab"></div>
+  <div id="flash"></div>
+  <div id="fade"></div>
+  <div class="shade top"></div>
+  <div class="shade bottom"></div>
+  <div id="labels" aria-hidden="true"></div>
+
+  <header>
+    <div>
+      <h1>Ledakan Nuklir &amp; Radiasi</h1>
+      <p>Edukasi · skematis, tidak berskala</p>
+    </div>
+    <div id="clock">00:00 / 01:05</div>
+  </header>
+
+  <div id="chain" class="hud">
+    <span>Neutron baru:</span><b>1</b>→<b>3</b>→<b>9</b>→<b>27</b>
+  </div>
+  <div id="protect" class="hud">
+    <div id="chips"><b>⏱ Waktu</b><b>↔ Jarak</b><b>▮ Perisai</b></div>
+    <div class="decay"><span>1 jam</span><div><i style="width:100%"></i></div><span>100%</span></div>
+    <div class="decay"><span>7 jam</span><div><i style="width:10%"></i></div><span>±10%</span></div>
+    <div class="decay"><span>49 jam</span><div><i style="width:1.5%"></i></div><span>±1%</span></div>
+    <small>Perkiraan laju paparan fallout (aturan 7–10). Angka nyata bisa berbeda.</small>
+  </div>
+
+  <div id="bottom">
+    <section id="caption" aria-live="polite">
+      <div id="chapter"></div>
+      <h2 id="capTitle"></h2>
+      <p id="capText"></p>
+      <div id="capTip" hidden></div>
+    </section>
+    <div id="progress">
+      <div id="bars"></div>
+      <input id="seek" type="range" min="0" max="65000" step="100" value="0" aria-label="Posisi video">
+    </div>
+    <nav id="controls">
+      <button id="play" aria-label="Putar atau jeda"></button>
+      <button id="restart" aria-label="Ulang dari awal" title="Ulang (R)">
+        <svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>
+      </button>
+      <button id="autoCam" hidden>Kamera otomatis</button>
+      <button id="hideUi" title="Sembunyikan kontrol (ketuk layar untuk menampilkan)">Layar bersih</button>
+    </nav>
+  </div>
+
+  <div id="loading"><span id="loadText">Menyiapkan simulasi…</span></div>
+</main>
+
+<script>
+  window.__bootTimer = setTimeout(() => {
+    document.getElementById('loadText').textContent =
+      'Three.js belum termuat. Periksa koneksi internet/akses ke cdn.jsdelivr.net, lalu muat ulang.';
+  }, 12000);
+</script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+clearTimeout(window.__bootTimer);
+
+/* ═════════════════════ 1. Timeline & narasi ═════════════════════ */
+const DURATION = 65000;                               // tepat 65 detik
+const SEGMENTS = [
+  { start: 0,  end: 13, title: 'Reaksi Fisi Berantai',
+    text: 'Neutron menabrak inti Uranium-235. Inti menjadi tidak stabil lalu terbelah, contohnya menjadi Barium-141 dan Kripton-92, sambil melepas energi besar dan 3 neutron baru.',
+    tip: '' },
+  { start: 13, end: 26, title: 'Pelepasan Energi & Bola Api',
+    text: 'Reaksi berantai berlangsung sekitar sepersejuta detik. Panas ekstrem, awalnya puluhan juta derajat, mengubah udara menjadi bola api yang memuai cepat.',
+    tip: 'Jangan pernah menatap kilatan ledakan: mata bisa rusak.' },
+  { start: 26, end: 39, title: 'Gelombang Kejut & Awan Jamur',
+    text: 'Udara yang memuai mendorong gelombang kejut, mula-mula lebih cepat dari suara. Gas panas naik, menyedot debu, mendingin, lalu melebar menjadi awan jamur.',
+    tip: '' },
+  { start: 39, end: 52, title: 'Jenis Radiasi & Daya Tembus',
+    text: 'Alfa tertahan selembar kertas. Beta tertahan pelat logam tipis. Gamma jauh lebih menembus dan baru berkurang besar oleh timbal atau beton tebal.',
+    tip: 'Sumber alfa tetap berbahaya bila terhirup atau tertelan. Ledakan juga memancarkan neutron.' },
+  { start: 52, end: 65, title: 'Fallout & Perlindungan',
+    text: 'Debu radioaktif turun dari awan. Masuk ke gedung bata atau beton, ke basement atau bagian tengah, jauh dari jendela dan atap.',
+    tip: 'Tetap di dalam minimal 24 jam, kecuali ada bahaya atau petugas menyatakan aman. Pantau info resmi.' }
+];
+
+const { clamp, lerp, degToRad } = THREE.MathUtils;
+const sstep = (x, a, b) => THREE.MathUtils.smoothstep(x, a, b);
+const fract = (x) => x - Math.floor(x);
+const mod = (x, m) => ((x % m) + m) % m;
+
+// Interpolasi Hermite monoton atas tabel [kunci, nilai...]; dipakai efek dan kamera.
+function spline(table, key, column = 1) {
+  const last = table.length - 1;
+  if (key <= table[0][0]) return table[0][column];
+  if (key >= table[last][0]) return table[last][column];
+  let i = 0;
+  while (key > table[i + 1][0]) i++;
+  const p0 = table[i], p1 = table[i + 1], span = p1[0] - p0[0], u = (key - p0[0]) / span;
+  const slope = (k) => {
+    if (k === 0 || k === last) return 0;
+    const before = (table[k][column] - table[k - 1][column]) / (table[k][0] - table[k - 1][0]);
+    const after = (table[k + 1][column] - table[k][column]) / (table[k + 1][0] - table[k][0]);
+    return before * after <= 0 ? 0 : 2 / (1 / before + 1 / after);
+  };
+  const u2 = u * u, u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * p0[column] + (u3 - 2 * u2 + u) * span * slope(i)
+       + (-2 * u3 + 3 * u2) * p1[column] + (u3 - u2) * span * slope(i + 1);
+}
+
+/* ═════════════════════ 2. Renderer & tiga panggung ═════════════════════ */
+const $ = (id) => document.getElementById(id);
+const stage = $('stage');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+} catch (err) {
+  $('loadText').textContent = 'WebGL tidak tersedia. Aktifkan akselerasi perangkat keras atau coba browser lain.';
+  throw err;
+}
+let pixelRatio = Math.min(window.devicePixelRatio || 1, 1.75);
+renderer.setPixelRatio(pixelRatio);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+stage.insertBefore(renderer.domElement, $('flash'));
+
+const camera = new THREE.PerspectiveCamera(45, 9 / 16, 0.5, 900);
+const controls = new OrbitControls(camera, renderer.domElement);
+Object.assign(controls, { enableDamping: true, enablePan: false, minDistance: 8, maxDistance: 260, maxPolarAngle: 1.53 });
+
+function makeStage(skyColor, groundColor, hemiPower, sunColor, sunPower, sunPosition) {
+  const scene = new THREE.Scene();
+  const hemi = new THREE.HemisphereLight(skyColor, groundColor, hemiPower);
+  const sun = new THREE.DirectionalLight(sunColor, sunPower);
+  sun.position.set(...sunPosition);
+  scene.add(hemi, sun);
+  return { scene, hemi, sun };
+}
+const atom = makeStage(0xbfb4ff, 0x24104a, 1.2, 0xfff0e0, 2.4, [8, 14, 18]);
+const land = makeStage(0xcfe2ff, 0x4a352a, 1.15, 0xffefdb, 2.2, [45, 80, 55]);
+const lab = makeStage(0xcfe4ff, 0x1c2340, 1.35, 0xffffff, 2.1, [10, 18, 16]);
+
+const atomRim = new THREE.DirectionalLight(0x6f7bff, 1.2);
+atomRim.position.set(-14, -4, -8);
+const fissionLight = new THREE.PointLight(0xffb04a, 0, 60, 1.4);
+atom.scene.add(atomRim, fissionLight);
+
+land.sun.castShadow = true;
+land.sun.shadow.mapSize.setScalar(window.innerWidth < 700 ? 1024 : 2048);
+Object.assign(land.sun.shadow.camera, { left: -65, right: 65, top: 70, bottom: -70, near: 10, far: 220 });
+land.sun.shadow.bias = -0.0006;
+land.sun.shadow.normalBias = 0.15;
+const blastLight = new THREE.PointLight(0xffc060, 0, 260, 1.35);
+const shelterLamp = new THREE.PointLight(0xffd9a0, 0, 14, 1.5);
+land.scene.add(blastLight, shelterLamp);
+
+const labRim = new THREE.DirectionalLight(0x8a6bff, 0.9);
+labRim.position.set(-16, 4, -6);
+lab.scene.add(labRim);
+
+/* ═════════════════════ 3. Utilitas geometri ═════════════════════ */
+function seeded(seed) {                               // PRNG deterministik (mulberry32)
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rand = seeded(235);
+const spread = (k) => (rand() - 0.5) * k;
+const hash = (a, b) => fract(Math.sin(a * 127.1 + b * 311.7) * 43758.5453);
+function noise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y);
+  const u = sstep(x - xi, 0, 1), v = sstep(y - yi, 0, 1);
+  return lerp(lerp(hash(xi, yi), hash(xi + 1, yi), u), lerp(hash(xi, yi + 1), hash(xi + 1, yi + 1), u), v);
+}
+const color = (hex) => new THREE.Color(hex);
+const palette = (list) => list.map(color);
+const pick = (list) => list[Math.floor(rand() * list.length)];
+const tmpColor = new THREE.Color();
+
+const solid = (hex, extra = {}) => new THREE.MeshStandardMaterial({ color: hex, flatShading: true, roughness: 0.85, metalness: 0, ...extra });
+const basic = (hex, extra = {}) => new THREE.MeshBasicMaterial({ color: hex, toneMapped: false, ...extra });
+const glow = (hex, opacity) => basic(hex, { transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending });
+
+function mesh(parent, geometry, material, position = [0, 0, 0], shadow = true) {
+  const m = new THREE.Mesh(geometry, material);
+  m.position.set(...position);
+  m.castShadow = m.receiveShadow = shadow;
+  parent.add(m);
+  return m;
+}
+const box = (parent, size, hex, position, extra) => mesh(parent, new THREE.BoxGeometry(...size), solid(hex, extra), position);
+const cylinder = (parent, top, bottom, height, sides, hex, position, extra) =>
+  mesh(parent, new THREE.CylinderGeometry(top, bottom, height, sides), solid(hex, extra), position);
+
+const dummy = new THREE.Object3D();
+function place(target, index, x, y, z, scale = 1, rx = 0, ry = 0, rz = 0) {
+  dummy.position.set(x, y, z);
+  dummy.rotation.set(rx, ry, rz);
+  if (Array.isArray(scale)) dummy.scale.set(...scale); else dummy.scale.setScalar(scale);
+  dummy.updateMatrix();
+  target.setMatrixAt(index, dummy.matrix);
+}
+function instances(parent, geometry, material, count, { dynamic = true, cast = false, receive = false } = {}) {
+  const m = new THREE.InstancedMesh(geometry, material, count);
+  m.castShadow = cast; m.receiveShadow = receive;
+  if (dynamic) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; }
+  for (let i = 0; i < count; i++) m.setColorAt(i, tmpColor.set('#ffffff'));
+  parent.add(m);
+  return m;
+}
+const flush = (m) => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; };
+
+// Geser titik secara acak namun konsisten agar faset tegas tanpa retak.
+function roughen(geometry, amount) {
+  const p = geometry.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const s = 1 + (hash(Math.round(x * 40) + Math.round(z * 40) * 3.1, Math.round(y * 40)) - 0.5) * amount;
+    p.setXYZ(i, x * s, y * s, z * s);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+const particleSeeds = (count) => Array.from({ length: count }, () => ({ a: rand(), b: rand(), c: rand(), d: rand(), e: rand() }));
+function sphereDirection(a, b) {
+  const y = a * 2 - 1, r = Math.sqrt(1 - y * y), t = b * Math.PI * 2;
+  return [Math.cos(t) * r, y, Math.sin(t) * r];
+}
+
+/* ═════════════════════ 4. Panggung atom: fisi berantai ═════════════════════ */
+const NUCLEON = 0.34, SPLIT = 4.6;
+const PROTON = color('#ff4f5e'), NEUTRON = color('#9fb4ff'), FREE = color('#ffffff'), EXCITED = color('#ffd45a');
+
+// Susun nukleon dalam bola padat: sebar dengan spiral lalu dorong yang berimpit.
+function packCluster(count) {
+  const radius = NUCLEON * Math.cbrt(count / 0.6);
+  const points = Array.from({ length: count }, (_, i) => {
+    const y = 1 - 2 * (i + 0.5) / count, r = Math.sqrt(1 - y * y), t = i * 2.39996;
+    const s = radius * Math.cbrt(fract(i * 0.6180339) * 0.96 + 0.04);
+    return [Math.cos(t) * r * s, y * s, Math.sin(t) * r * s];
+  });
+  const gap = NUCLEON * 1.72;
+  for (let pass = 0; pass < 30; pass++) {
+    for (let i = 0; i < count; i++) {
+      for (let j = i + 1; j < count; j++) {
+        const a = points[i], b = points[j];
+        const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], d = Math.hypot(dx, dy, dz) || 0.001;
+        if (d < gap) {
+          const push = (gap - d) / d * 0.35;
+          a[0] -= dx * push; a[1] -= dy * push; a[2] -= dz * push;
+          b[0] += dx * push; b[1] += dy * push; b[2] += dz * push;
+        }
+      }
+    }
+    for (const p of points) {
+      const d = Math.hypot(...p);
+      if (d > radius) { const s = lerp(1, radius / d, 0.6); p[0] *= s; p[1] *= s; p[2] *= s; }
+    }
+  }
+  return points;
+}
+function shuffledTypes(protons, neutrons) {
+  const list = [...Array(protons).fill(true), ...Array(neutrons).fill(false)];
+  for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+  return list;
+}
+const normalize = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
+const AXIS = normalize([0.5, 0.85, 0.12]);
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+// Inti utama: tepat 92 proton + 143 neutron. Hasil: Kr-92 (36p+56n), Ba-141 (56p+85n), 2 neutron.
+const heroPoints = packCluster(235).sort((a, b) => dot3(b, AXIS) - dot3(a, AXIS));
+const byProjection = heroPoints.map((p) => ({ start: p }));
+const krypton = byProjection.slice(0, 92), freed = byProjection.slice(92, 94), barium = byProjection.slice(94);
+const assignFragment = (list, protons, neutrons, sign) => {
+  const compact = packCluster(list.length).sort((a, b) => dot3(b, AXIS) - dot3(a, AXIS));
+  const types = shuffledTypes(protons, neutrons);
+  list.forEach((n, i) => Object.assign(n, { proton: types[i], sign, compact: compact[i] }));
+};
+assignFragment(krypton, 36, 56, 1);
+assignFragment(barium, 56, 85, -1);
+freed.forEach((n) => Object.assign(n, { proton: false, sign: 0 }));
+const heroNucleons = [...krypton, ...freed, ...barium];
+
+// Generasi 2 (3 inti) dan 3 (9 inti) — jumlah nukleon disederhanakan.
+const targets2 = [[-7.2, 6.8, -1], [7.6, 3.4, 1], [-2.6, -10.2, 0.5]];
+const targets3 = [[-13, 13, -3], [-4, 16.5, 1], [-14.5, 1.5, 2], [7, 14, -2], [15, 8, 0], [14, -4, -3],
+                  [-12, -12.5, 0], [4, -17, 2], [9.5, -12, -1]];
+const chainNuclei = [
+  ...targets2.map((at, i) => ({ at, count: 64, arrive: 7.5, split: 8.0, from: [0, 0, 0], emit: i })),
+  ...targets3.map((at, i) => ({ at, count: 30, arrive: 9.9, split: 10.3, from: targets2[Math.floor(i / 3)], emit: i }))
+].map((n, k) => {
+  const axis = normalize([spread(1), spread(1) + 0.6, spread(0.5)]);
+  const points = packCluster(n.count);
+  const types = shuffledTypes(Math.round(n.count * 0.39), n.count - Math.round(n.count * 0.39));
+  return { ...n, axis, phase: k * 1.7, nucleons: points.map((p, i) => ({ p, proton: types[i], sign: dot3(p, axis) > 0 ? 1 : -1 })) };
+});
+
+const nucleonGeo = new THREE.IcosahedronGeometry(NUCLEON, 1);
+const totalNucleons = 235 + chainNuclei.reduce((s, n) => s + n.count, 0);
+const nucleonMesh = instances(atom.scene, nucleonGeo, solid(0xffffff, { roughness: 0.45, metalness: 0.15 }), totalNucleons);
+const FREE_COUNT = 1 + 3 + 9 + 27;
+const neutronMesh = instances(atom.scene, nucleonGeo, basic('#ffffff'), FREE_COUNT);
+const trails = instances(atom.scene, new THREE.IcosahedronGeometry(NUCLEON * 0.7, 0), glow('#bfe4ff', 0.55), FREE_COUNT * 6);
+
+const outward = Array.from({ length: 27 }, (_, i) => {
+  const from = targets3[Math.floor(i / 3)];
+  const out = normalize(from);
+  return normalize([out[0] + spread(1.1), out[1] + spread(1.1), out[2] * 0.4 + spread(0.8)]);
+});
+const mix3 = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
+// Posisi neutron bebas ke-i pada waktu t, atau null bila belum/tidak ada.
+function neutronAt(i, t) {
+  if (i === 0) {                                      // neutron penembak
+    if (t > 3.15) return null;
+    const k = clamp(t / 3, 0, 1);
+    return mix3([-9, 4.4, 1.5], [-2.35, 0.55, 0.35], k * 0.55 + k * k * 0.45);
+  }
+  if (i <= 3) {
+    if (t < SPLIT || t > 7.55) return null;
+    const k = (t - SPLIT) / (7.5 - SPLIT), p = mix3([0, 0, 0], targets2[i - 1], clamp(k, 0, 1));
+    p[2] += Math.sin(Math.PI * k) * 2;
+    return p;
+  }
+  if (i <= 12) {
+    if (t < 8.0 || t > 9.95) return null;
+    const target = i - 4;
+    return mix3(targets2[Math.floor(target / 3)], targets3[target], clamp((t - 8.0) / 1.9, 0, 1));
+  }
+  if (t < 10.3) return null;
+  const n = i - 13, from = targets3[Math.floor(n / 3)], d = (t - 10.3) * 5.2;
+  return from.map((v, a) => v + outward[n][a] * d);
+}
+
+function updateNucleons(t) {
+  const excite = sstep(t, 3.0, SPLIT), age = t - SPLIT;
+  let index = 0;
+  heroNucleons.forEach((n, i) => {
+    const [x, y, z] = n.start;
+    const along = dot3(n.start, AXIS);
+    const wobble = (0.025 + excite * 0.1) * (t < SPLIT ? 1 : 0.25);
+    let px, py, pz;
+    // inti memanjang menjadi bentuk "halter" sebelum terbelah
+    const stretch = excite * (0.45 + 0.2 * Math.sin(t * 15)) * clamp(t < SPLIT ? 1 : 1 - age, 0, 1);
+    const neck = 1 - excite * 0.4 * Math.exp(-along * along * 1.1);
+    px = (x - AXIS[0] * along) * neck + AXIS[0] * along * (1 + stretch);
+    py = (y - AXIS[1] * along) * neck + AXIS[1] * along * (1 + stretch);
+    pz = (z - AXIS[2] * along) * neck + AXIS[2] * along * (1 + stretch);
+    if (age > 0 && n.sign !== 0) {
+      const travel = n.sign > 0 ? 6.2 * (1 - Math.exp(-age * 1.5)) + age * 0.55 : -(4.4 * (1 - Math.exp(-age * 1.5)) + age * 0.38);
+      const k = sstep(age, 0, 0.9);
+      px = lerp(px, AXIS[0] * travel + n.compact[0], k);
+      py = lerp(py, AXIS[1] * travel + n.compact[1], k);
+      pz = lerp(pz, AXIS[2] * travel + n.compact[2], k);
+    }
+    const hidden = age > 0 && n.sign === 0;
+    px += Math.sin(t * 21 + i) * wobble; py += Math.sin(t * 17 + i * 2.3) * wobble; pz += Math.sin(t * 19 + i * 3.7) * wobble;
+    place(nucleonMesh, index, px, py, pz, hidden ? 0 : 1, i, i * 2, 0);
+    tmpColor.copy(n.proton ? PROTON : NEUTRON).lerp(EXCITED, excite * (age < 0 ? 0.35 + 0.25 * Math.sin(t * 14 + along * 2) : 0.55 * Math.exp(-age * 1.4)));
+    nucleonMesh.setColorAt(index++, tmpColor);
+  });
+  for (const nucleus of chainNuclei) {
+    const heat = sstep(t, nucleus.arrive, nucleus.split), since = t - nucleus.split;
+    for (const n of nucleus.nucleons) {
+      const separation = since > 0 ? n.sign * (2.6 * (1 - Math.exp(-since * 2)) + since * 0.3) : 0;
+      const shake = 0.03 + heat * 0.12 * (since < 0 ? 1 : 0.2);
+      place(nucleonMesh, index,
+        nucleus.at[0] + n.p[0] + nucleus.axis[0] * separation + Math.sin(t * 19 + index) * shake,
+        nucleus.at[1] + n.p[1] + nucleus.axis[1] * separation + Math.sin(t * 23 + index * 2) * shake + Math.sin(t * 0.8 + nucleus.phase) * 0.2,
+        nucleus.at[2] + n.p[2] + nucleus.axis[2] * separation, 1, index, 0, 0);
+      tmpColor.copy(n.proton ? PROTON : NEUTRON).lerp(EXCITED, heat * (since < 0 ? 0.5 : 0.5 * Math.exp(-since * 1.5)));
+      nucleonMesh.setColorAt(index++, tmpColor);
+    }
+  }
+  flush(nucleonMesh);
+
+  for (let i = 0; i < FREE_COUNT; i++) {
+    const p = neutronAt(i, t);
+    place(neutronMesh, i, ...(p || [0, 0, 0]), p ? 1.2 : 0, t * 5, t * 3, 0);
+    neutronMesh.setColorAt(i, FREE);
+    for (let k = 0; k < 6; k++) {
+      const q = p && neutronAt(i, t - (k + 1) * 0.05);
+      place(trails, i * 6 + k, ...(q || [0, 0, 0]), q ? 1.15 - k * 0.16 : 0);
+    }
+  }
+  flush(neutronMesh);
+  trails.instanceMatrix.needsUpdate = true;
+}
+
+// Letupan energi pada tiap fisi: kulit berfaset yang memuai + percikan.
+const fissions = [{ at: [0, 0, 0], t: SPLIT, size: 1 }, ...chainNuclei.map((n) => ({ at: n.at, t: n.split, size: n.count > 40 ? 0.65 : 0.45 }))];
+const shells = fissions.map((f) => [
+  mesh(atom.scene, new THREE.IcosahedronGeometry(1, 1), glow('#ffd36a', 0), f.at, false),
+  mesh(atom.scene, new THREE.IcosahedronGeometry(1, 0), glow('#ff6ad5', 0), f.at, false)
+]);
+const SPARKS = 24;
+const sparkSeeds = particleSeeds(fissions.length * SPARKS);
+const sparks = instances(atom.scene, new THREE.TetrahedronGeometry(1, 0), basic('#ffffff'), sparkSeeds.length);
+const motes = instances(atom.scene, new THREE.OctahedronGeometry(1, 0), basic('#8f86d8'), 260, { dynamic: false });
+for (let i = 0; i < 260; i++) {
+  const d = sphereDirection(rand(), rand()), r = 22 + rand() * 38;
+  place(motes, i, d[0] * r, d[1] * r, -Math.abs(d[2] * r) - 6, 0.05 + rand() ** 3 * 0.22);
+}
+function updateBursts(t) {
+  fissions.forEach((f, i) => {
+    const age = t - f.t;
+    shells[i].forEach((shell, k) => {
+      shell.visible = age > k * 0.08 && age < 1.6;
+      if (!shell.visible) return;
+      shell.scale.setScalar(f.size * (1 + (age - k * 0.08) * (9 - k * 3)));
+      shell.material.opacity = 0.5 * (1 - age / 1.6) ** 2;
+      shell.rotation.set(age + i, age * 0.7, k);
+    });
+  });
+  sparkSeeds.forEach((s, i) => {
+    const f = fissions[Math.floor(i / SPARKS)], age = t - f.t, life = 0.8 + s.c * 1.2;
+    const alive = age > 0 && age < life;
+    const d = sphereDirection(s.a, s.b), r = alive ? (3 + s.d * 9) * f.size * (1 - Math.exp(-age * 2.2)) : 0;
+    place(sparks, i, f.at[0] + d[0] * r, f.at[1] + d[1] * r, f.at[2] + d[2] * r,
+      alive ? (0.08 + s.e * 0.2) * (1 - age / life) : 0, age * 9, age * 7, 0);
+    sparks.setColorAt(i, tmpColor.set(s.e > 0.5 ? '#ffe9a0' : '#ff9040'));
+  });
+  flush(sparks);
+  const main = t > SPLIT ? Math.exp(-(t - SPLIT) * 1.1) * sstep(t, SPLIT, SPLIT + 0.08) : 0;
+  fissionLight.intensity = main * 150 + sstep(t, 8, 8.1) * Math.exp(-Math.max(0, t - 8) * 0.8) * 60
+    + sstep(t, 10.3, 13) * 120 + sstep(t, 3, SPLIT) * (t < SPLIT ? 18 : 0);
+  fissionLight.position.set(0, 0, 5);
+}
+
+/* ═════════════════════ 5. Lanskap uji ═════════════════════ */
+const GROUND_RADIUS = 135;
+const SHELTER = { x: 22, z: 48 };
+function heightAt(x, z) {
+  const r = Math.hypot(x, z), front = z / (r || 1);
+  const hills = sstep(r, 58, 92) * (1 - 0.78 * sstep(front, 0.35, 0.85));
+  const pad = sstep(Math.hypot(x - SHELTER.x, z - SHELTER.z), 7, 14);
+  return (hills * (3 + noise(x * 0.075 + 9, z * 0.075) * 13) + (noise(x * 0.16, z * 0.16) - 0.5) * 0.7 * sstep(r, 8, 30)) * pad;
+}
+const SOIL = palette(['#a98a5e', '#9b7d56', '#b59668']), GRASS = palette(['#7c8a48', '#8d9250', '#6b7d42']);
+const HILLS = palette(['#6d6348', '#857052', '#5c6a45', '#93805f']), CHAR = color('#241a18'), SCORCH = color('#5a3624');
+
+// Cakram tanah berbentuk grid polar: faset rapat di pusat.
+const RINGS = [0];
+for (let r = 3; r < GROUND_RADIUS; r += clamp(r * 0.11, 2.2, 7)) RINGS.push(r);
+RINGS.push(GROUND_RADIUS);
+const SPOKES = 80;
+const polarPoint = (i, j) => {
+  const r = RINGS[i], a = ((j % SPOKES) + (i % 2) * 0.5) / SPOKES * Math.PI * 2;
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  return [x, heightAt(x, z), z];
+};
+const groundTris = [];
+for (let i = 0; i < RINGS.length - 1; i++) {
+  for (let j = 0; j < SPOKES; j++) {
+    const odd = i % 2;
+    const a = polarPoint(i, j), b = polarPoint(i, j + 1), c = polarPoint(i + 1, j + odd), d = polarPoint(i + 1, j + 1 + odd - 1 + 1);
+    const e = polarPoint(i + 1, j + odd - 1 + 1), f = polarPoint(i, j + 1);
+    groundTris.push([a, c, f], [f, c, odd ? d : polarPoint(i + 1, j + 1)]);
+    void b; void e;
+  }
+}
+const groundPosition = new Float32Array(groundTris.length * 9), groundColor = new Float32Array(groundTris.length * 9);
+const groundInfo = groundTris.map((tri, k) => {
+  // urutan titik dibuat menghadap ke atas
+  const [a, b, c] = tri;
+  const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+  const ordered = up >= 0 ? [a, b, c] : [a, c, b];
+  ordered.forEach((p, v) => groundPosition.set(p, k * 9 + v * 3));
+  const x = (a[0] + b[0] + c[0]) / 3, z = (a[2] + b[2] + c[2]) / 3, y = (a[1] + b[1] + c[1]) / 3, r = Math.hypot(x, z);
+  const set = y > 2.2 ? HILLS : noise(x * 0.07 + 3, z * 0.07 + 7) + r / 220 > 0.68 ? GRASS : SOIL;
+  const base = set[Math.floor(hash(k, 3) * set.length)].clone().multiplyScalar(0.88 + hash(k, 9) * 0.24);
+  return { base, r, jag: (noise(x * 0.22, z * 0.22) - 0.5) * 11 };
+});
+const groundGeo = new THREE.BufferGeometry();
+groundGeo.setAttribute('position', new THREE.BufferAttribute(groundPosition, 3));
+groundGeo.setAttribute('color', new THREE.BufferAttribute(groundColor, 3));
+groundGeo.computeVertexNormals();
+const ground = mesh(land.scene, groundGeo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95, side: THREE.DoubleSide }));
+ground.castShadow = false;
+mesh(land.scene, new THREE.CylinderGeometry(GROUND_RADIUS, GROUND_RADIUS * 0.8, 10, SPOKES, 1, true), solid(0x4a3428), [0, -5.6, 0], false);
+let paintedKey = -1;
+function updateGround(t) {
+  const key = Math.round(clamp(t, 13, 30) * 5);
+  if (key === paintedKey) return;
+  paintedKey = key;
+  const burn = sstep(key / 5, 13.2, 21);
+  groundInfo.forEach((g, k) => {
+    const d = g.r + g.jag;
+    tmpColor.copy(g.base).lerp(SCORCH, burn * (1 - sstep(d, 24, 40))).lerp(CHAR, burn * (1 - sstep(d, 9, 25)));
+    for (let v = 0, i = k * 9; v < 3; v++) { groundColor[i++] = tmpColor.r; groundColor[i++] = tmpColor.g; groundColor[i++] = tmpColor.b; }
+  });
+  groundGeo.attributes.color.needsUpdate = true;
+}
+
+/* Jalan uji */
+for (let s = -80; s < 80; s += 3) {
+  if (Math.abs(s) < 5) continue;
+  box(land.scene, [2.6, 0.14, 2], 0x4c4a4e, [s + 1.5, heightAt(s, 0) + 0.08, 0]);
+  if (Math.abs(s) < 56) box(land.scene, [2, 0.14, 3.05], 0x4c4a4e, [0, heightAt(0, s) + 0.09, s + 1.5]);
+}
+
+/* Gelombang kejut: radius terhadap waktu, dan waktu tiba pada jarak r */
+const SHOCK = [[24.6, 4], [26.5, 17], [28.5, 32], [31.5, 50], [34.5, 70], [39, 98]];
+const shockRadius = (t) => (t < SHOCK[0][0] ? 0 : spline(SHOCK, t));
+const shockArrival = (r) => {
+  for (let t = SHOCK[0][0]; t <= 39; t += 0.05) if (shockRadius(t) >= r) return t;
+  return Infinity;
+};
+
+/* Objek uji: setiap objek mencatat waktu terjangan dan arah dari titik nol */
+function site(x, z) {
+  const r = Math.hypot(x, z) || 1;
+  return { x, z, y: heightAt(x, z), r, dx: x / r, dz: z / r, hit: shockArrival(r), force: 1 - sstep(r, 20, 72) };
+}
+const clearOfShelter = (x, z, margin) => Math.hypot(x - SHELTER.x, z - SHELTER.z) > margin;
+const occupied = [];
+function freeSpot(minR, maxR, gap, tries = 80) {
+  for (let i = 0; i < tries; i++) {
+    const a = rand() * Math.PI * 2, r = minR + rand() * (maxR - minR);
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (Math.abs(x) < 2.8 || Math.abs(z) < 2.8 || !clearOfShelter(x, z, 11)) continue;
+    if (occupied.some((o) => Math.hypot(o[0] - x, o[1] - z) < gap + o[2])) continue;
+    occupied.push([x, z, gap]);
+    return site(x, z);
+  }
+  return null;
+}
+const sites = (count, minR, maxR, gap) => Array.from({ length: count }, () => freeSpot(minR, maxR, gap)).filter(Boolean);
+
+// Rumah uji
+const houses = sites(26, 17, 48, 2.6);
+const roofGeo = new THREE.ConeGeometry(2.1, 1.3, 4);
+roofGeo.rotateY(Math.PI / 4);
+const houseBody = instances(land.scene, new THREE.BoxGeometry(2.4, 1.6, 2), solid(0xffffff), houses.length, { cast: true, receive: true });
+const houseRoof = instances(land.scene, roofGeo, solid(0xffffff), houses.length, { cast: true });
+const houseTrim = instances(land.scene, new THREE.BoxGeometry(0.55, 0.9, 2.08), solid(0x4a3428), houses.length);
+const WALL = palette(['#e8dcc0', '#d6b48c', '#c3d2d8', '#efeae0']), ROOF = palette(['#a8443a', '#7d4a3a', '#4d6580', '#b5702f']);
+houses.forEach((h, i) => { h.wall = pick(WALL); h.roof = pick(ROOF); h.turn = rand() * 3; h.spin = spread(1); });
+
+// Blok beton, lembaran logam, tangki, kendaraan, menara
+const blocks = sites(34, 9, 42, 1.4);
+const blockMesh = instances(land.scene, new THREE.BoxGeometry(1.6, 1.1, 1.1), solid(0xffffff), blocks.length * 2, { cast: true, receive: true });
+const CONCRETE = palette(['#9a9a9e', '#b3b0aa', '#82858c']);
+blocks.forEach((b, i) => { b.turn = rand() * 3; blockMesh.setColorAt(i * 2, pick(CONCRETE)); blockMesh.setColorAt(i * 2 + 1, pick(CONCRETE)); });
+const sheets = sites(30, 12, 55, 1.2);
+const sheetMesh = instances(land.scene, new THREE.BoxGeometry(2.2, 1.5, 0.1), solid(0xaebdcc, { metalness: 0.55, roughness: 0.35 }), sheets.length, { cast: true });
+const postMesh = instances(land.scene, new THREE.BoxGeometry(0.16, 1, 0.16), solid(0x555a62), sheets.length * 2);
+sheets.forEach((s) => { s.turn = rand() * 3; s.spin = spread(2); });
+const vehicles = sites(12, 14, 50, 1.8);
+const carBody = instances(land.scene, new THREE.BoxGeometry(1.9, 0.55, 0.95), solid(0xffffff), vehicles.length, { cast: true });
+const carCab = instances(land.scene, new THREE.BoxGeometry(0.9, 0.45, 0.85), solid(0x9fc6d8), vehicles.length, { cast: true });
+vehicles.forEach((v, i) => { v.turn = rand() * 3; v.spin = spread(2); carBody.setColorAt(i, pick(palette(['#59703f', '#b8452f', '#d6a62d', '#3d658c']))); });
+for (const s of sites(5, 24, 52, 2.8)) {
+  cylinder(land.scene, 1.7, 1.7, 2.6, 8, 0xb9c2c8, [s.x, s.y + 1.9, s.z], { metalness: 0.4, roughness: 0.4 });
+  cylinder(land.scene, 0.1, 1.75, 0.7, 8, 0x8a949c, [s.x, s.y + 3.55, s.z]);
+  for (const k of [-1, 1]) box(land.scene, [0.35, 0.7, 2.6], 0x565c63, [s.x + k, s.y + 0.35, s.z]);
+}
+
+function makeTower(height, width) {
+  const tower = new THREE.Group();
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const leg = box(tower, [0.18, height * 1.02, 0.18], 0x9aa3ad, [sx * width * 0.34, height / 2, sz * width * 0.34], { metalness: 0.5, roughness: 0.4 });
+    leg.rotation.set(-sz * width * 0.16 / height, 0, sx * width * 0.16 / height);
+  }
+  for (let k = 1; k <= 4; k++) {
+    const y = height * k / 5, w = width * lerp(0.98, 0.52, y / height);
+    for (const s of [-1, 1]) {
+      box(tower, [w, 0.12, 0.12], 0x777f89, [0, y, s * w / 2]);
+      box(tower, [0.12, 0.12, w], 0x777f89, [s * w / 2, y, 0]);
+      const brace = box(tower, [Math.hypot(w, height / 5), 0.08, 0.08], 0xb5603a, [0, y - height / 10, s * w / 2]);
+      brace.rotation.z = Math.atan2(height / 5, w) * (k % 2 ? 1 : -1);
+    }
+  }
+  box(tower, [width * 0.85, 0.7, width * 0.85], 0xc9c4b8, [0, height + 0.35, 0]);
+  land.scene.add(tower);
+  return tower;
+}
+const towers = [[-24, 14], [30, -8], [-12, -34], [-42, -10], [38, 26]].map(([x, z], i) => {
+  const s = site(x, z);
+  occupied.push([x, z, 2]);
+  const group = makeTower(8 + (i % 3) * 1.6, 3);
+  group.position.set(x, s.y, z);
+  return { ...s, group };
+});
+const zeroTower = makeTower(9, 3.4);                   // menara uji di titik nol
+
+// Pohon pinus & batu
+const trees = [];
+for (let i = 0; i < 620 && trees.length < 480; i++) {
+  const t = freeSpot(23, 118, 0.5, 6);
+  if (t) trees.push({ ...t, size: 0.75 + rand() * 0.8 });
+}
+const treeParts = [
+  { geo: new THREE.CylinderGeometry(0.14, 0.22, 1, 5), y: 0.5, trunk: true },
+  { geo: new THREE.ConeGeometry(1, 1.5, 6), y: 1.45 },
+  { geo: new THREE.ConeGeometry(0.72, 1.3, 6), y: 2.25 }
+].map((p) => ({ ...p, mesh: instances(land.scene, p.geo, solid(0xffffff), trees.length, { cast: true }) }));
+const PINE = palette(['#2f5d36', '#3d6b35', '#254a33', '#53743a']), BARK = color('#5a3d29');
+{
+  const rocks = instances(land.scene, roughen(new THREE.DodecahedronGeometry(1, 0), 0.5), solid(0xffffff), 240, { dynamic: false, cast: true });
+  for (let i = 0; i < 240; i++) {
+    const a = rand() * 6.283, r = 8 + rand() ** 0.8 * 110, x = Math.cos(a) * r, z = Math.sin(a) * r, s = 0.25 + rand() ** 2 * 1.4;
+    place(rocks, i, x, heightAt(x, z) + s * 0.25, z, clearOfShelter(x, z, 10) ? [s, s * 0.65, s] : 0, rand() * 3, rand() * 6, rand());
+    rocks.setColorAt(i, pick(palette(['#7d6a58', '#968474', '#5e5550'])));
+  }
+}
+
+// Condongkan objek menjauhi titik nol: rotasi terhadap sumbu tegak lurus arah ledakan.
+function updateStructures(t) {
+  trees.forEach((tree, i) => {
+    const since = t - tree.hit, struck = sstep(since, 0, 0.7);
+    const settle = since > 0 ? Math.sin(since * 6) * Math.exp(-since * 1.4) * 0.25 : 0;
+    const lean = struck * tree.force * 1.35 + settle * struck + Math.sin(t * 1.3 + i) * 0.02;
+    const burn = sstep(t, 13.4, 19) * (1 - sstep(tree.r, 24, 42));
+    const rx = tree.dz * lean, rz = -tree.dx * lean;
+    for (const part of treeParts) {
+      const h = part.y * tree.size;
+      const wide = tree.size * (part.trunk ? 1 : 1 - burn * 0.6);
+      place(part.mesh, i, tree.x + Math.sin(lean) * tree.dx * h, tree.y + Math.cos(lean) * h, tree.z + Math.sin(lean) * tree.dz * h,
+        [wide, tree.size, wide], rx, 0, rz);
+      part.mesh.setColorAt(i, tmpColor.copy(part.trunk ? BARK : PINE[i % PINE.length]).lerp(CHAR, burn));
+    }
+  });
+  treeParts.forEach((p) => flush(p.mesh));
+
+  houses.forEach((h, i) => {
+    const ruin = sstep(t, h.hit, h.hit + 0.9) * clamp(h.force * 1.7, 0, 1);
+    const char = sstep(t, 13.4, 19) * (1 - sstep(h.r, 22, 44));
+    const wallH = 1 - ruin * 0.65, push = ruin * 1.4;
+    place(houseBody, i, h.x + h.dx * push * 0.5, h.y + 0.8 * wallH, h.z + h.dz * push * 0.5, [1 + ruin * 0.15, wallH, 1], 0, h.turn, ruin * h.spin * 0.35);
+    const fly = ruin * (2 + h.force * 4);
+    const hop = Math.sin(Math.PI * clamp((t - h.hit) / 1.5, 0, 1)) * ruin * 3;
+    place(houseRoof, i, h.x + h.dx * fly, h.y + lerp(2.25, 0.5, ruin) + hop, h.z + h.dz * fly, [1, 1 - ruin * 0.4, 1], h.dz * ruin * 0.9, h.turn + ruin * h.spin * 3, -h.dx * ruin * 0.9);
+    place(houseTrim, i, h.x + h.dx * push * 0.5, h.y + 0.45 * wallH, h.z + h.dz * push * 0.5, [1, wallH, 1], 0, h.turn, ruin * h.spin * 0.35);
+    houseBody.setColorAt(i, tmpColor.copy(h.wall).lerp(CHAR, char * 0.8));
+    houseRoof.setColorAt(i, tmpColor.copy(h.roof).lerp(CHAR, char * 0.8));
+  });
+  flush(houseBody); flush(houseRoof); houseTrim.instanceMatrix.needsUpdate = true;
+
+  blocks.forEach((b, i) => {
+    const shove = sstep(t, b.hit, b.hit + 0.8) * b.force;
+    place(blockMesh, i * 2, b.x + b.dx * shove * 0.7, b.y + 0.55, b.z + b.dz * shove * 0.7, 1, 0, b.turn, 0);
+    place(blockMesh, i * 2 + 1, b.x + b.dx * shove * 3.2, b.y + lerp(1.65, 0.45, shove), b.z + b.dz * shove * 3.2,
+      0.85, shove * 1.4, b.turn + 0.4 + shove, 0);
+  });
+  blockMesh.instanceMatrix.needsUpdate = true;
+  sheets.forEach((s, i) => {
+    const since = t - s.hit, blown = sstep(since, 0, 1.8) * clamp(s.force * 2, 0, 1);
+    const travel = blown * (4 + s.force * 14), hop = Math.sin(Math.PI * clamp(since / 1.8, 0, 1)) * blown * 5;
+    place(sheetMesh, i, s.x + s.dx * travel, s.y + lerp(1.5, 0.12, blown) + hop, s.z + s.dz * travel, 1,
+      -Math.PI / 2 * sstep(since, 0.5, 1.8) * blown + hop * 0.4, s.turn + blown * s.spin * 3, hop * s.spin * 0.3);
+    for (const k of [0, 1]) {
+      const side = k ? 0.8 : -0.8;
+      place(postMesh, i * 2 + k, s.x + Math.cos(s.turn) * side, s.y + 0.5, s.z - Math.sin(s.turn) * side, 1, s.dz * blown * 1.2, 0, -s.dx * blown * 1.2);
+    }
+  });
+  sheetMesh.instanceMatrix.needsUpdate = postMesh.instanceMatrix.needsUpdate = true;
+  vehicles.forEach((v, i) => {
+    const shove = sstep(t, v.hit, v.hit + 1.1) * v.force, x = v.x + v.dx * shove * 4, z = v.z + v.dz * shove * 4;
+    const roll = shove * Math.PI * 0.55, y = v.y + 0.4 + Math.sin(Math.PI * clamp((t - v.hit) / 1.1, 0, 1)) * shove * 1.6;
+    place(carBody, i, x, y, z, 1, roll, v.turn + shove * v.spin, 0);
+    place(carCab, i, x - Math.sin(v.turn) * Math.sin(roll) * 0.1, y + Math.cos(roll) * 0.48, z + Math.sin(roll) * 0.48, 1, roll, v.turn + shove * v.spin, 0);
+  });
+  flush(carBody); carCab.instanceMatrix.needsUpdate = true;
+  towers.forEach((tw) => {
+    const fall = sstep(t, tw.hit, tw.hit + 1.4) * clamp(tw.force * 2.4, 0, 1) * 1.42;
+    tw.group.rotation.set(tw.dz * fall, 0, -tw.dx * fall);
+  });
+  zeroTower.visible = t < 13.05;
+}
+
+/* ═════════════════════ 6. Bola api, gelombang kejut, awan jamur ═════════════════════ */
+const DETONATION = 13;
+const CAP_Y = [[13, 6], [18, 7.5], [22, 11], [26, 17], [30, 27], [34, 35], [39, 41], [52, 45], [65, 47]];
+const CAP_R = [[13, 2], [22, 5], [26, 7], [30, 10], [34, 13.5], [39, 15.5], [52, 18], [65, 20]];
+
+const fireGeo = roughen(new THREE.IcosahedronGeometry(1, 3), 0.1);
+{
+  const count = fireGeo.attributes.position.count;
+  fireGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+}
+const fireBase = Float32Array.from(fireGeo.attributes.position.array);
+const fireball = mesh(land.scene, fireGeo, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), [0, 6, 0], false);
+const halo = mesh(land.scene, new THREE.IcosahedronGeometry(1, 2), glow('#ff9a2a', 0.3), [0, 6, 0], false);
+const halo2 = mesh(land.scene, new THREE.IcosahedronGeometry(1, 1), glow('#ff4a12', 0.16), [0, 6, 0], false);
+fireball.frustumCulled = false;
+const FIRE = palette(['#8f1c06', '#e0440a', '#ff8612', '#ffc02e', '#ffe879', '#fffbe8']);
+function fireColor(h, out) {
+  const x = clamp(h, 0, 1) * (FIRE.length - 1), i = Math.min(FIRE.length - 2, Math.floor(x));
+  return out.copy(FIRE[i]).lerp(FIRE[i + 1], x - i);
+}
+function updateFireball(t) {
+  const age = t - DETONATION;
+  const alive = age > 0 && t < 30;
+  fireball.visible = halo.visible = halo2.visible = alive;
+  const cool = sstep(t, 15.5, 29);
+  if (alive) {
+    const radius = (10.5 * (1 - Math.exp(-age * 0.75)) + age * 0.12) * (1 - sstep(t, 24.5, 30) * 0.8);
+    const y = Math.max(spline(CAP_Y, t), radius * 0.55);
+    const p = fireGeo.attributes.position, c = fireGeo.attributes.color;
+    for (let i = 0; i < p.count; i += 3) {
+      let heat = 0;
+      for (let v = i; v < i + 3; v++) {
+        const bx = fireBase[v * 3], by = fireBase[v * 3 + 1], bz = fireBase[v * 3 + 2];
+        const wave = Math.sin(bx * 5 + t * 3.1) * Math.sin(by * 6 - t * 2.3) * Math.sin(bz * 5.5 + t * 2.7);
+        const s = 1 + wave * (0.1 + cool * 0.2);
+        p.setXYZ(v, bx * s, by * s, bz * s);
+        heat += wave / 3;
+      }
+      fireColor(1.05 - cool * 0.78 + heat * (0.35 + cool * 0.5) + (hash(i, 1) - 0.5) * 0.12, tmpColor);
+      for (let v = i; v < i + 3; v++) c.setXYZ(v, tmpColor.r, tmpColor.g, tmpColor.b);
+    }
+    p.needsUpdate = c.needsUpdate = true;
+    fireball.position.set(0, y, 0);
+    fireball.scale.set(radius, radius * 0.94, radius);
+    fireball.rotation.y = t * 0.15;
+    [halo, halo2].forEach((h, i) => {
+      h.position.set(0, y, 0);
+      h.scale.setScalar(radius * (1.22 + i * 0.3 + Math.sin(t * 7 + i * 2) * 0.03));
+      h.rotation.set(t * 0.2 * (i ? -1 : 1), t * 0.1, 0);
+      h.material.opacity = (i ? 0.17 : 0.3) * (1 - cool * 0.9);
+    });
+  }
+  blastLight.position.set(0, Math.max(8, spline(CAP_Y, t)), 0);
+  blastLight.intensity = age > 0 ? 2600 * Math.exp(-age * 0.16) * sstep(age, 0, 0.3) * (1 - sstep(t, 30, 40)) : 0;
+}
+
+// Gelombang kejut: kubah berfaset, dinding cincin, dan debu yang terangkat.
+const dome = mesh(land.scene, new THREE.SphereGeometry(1, 28, 7, 0, Math.PI * 2, 0, Math.PI / 2), glow('#bfe8ff', 0), [0, 0, 0], false);
+dome.material.side = THREE.DoubleSide;
+const wall = mesh(land.scene, new THREE.CylinderGeometry(0.985, 1.015, 1, 56, 1, true), glow('#fff1cf', 0), [0, 0, 0], false);
+wall.material.side = THREE.DoubleSide;
+const ringMesh = mesh(land.scene, new THREE.TorusGeometry(1, 0.012, 4, 72), basic('#fff8e2', { transparent: true, opacity: 0, depthWrite: false }), [0, 0.8, 0], false);
+ringMesh.rotation.x = Math.PI / 2;
+const dustSeeds = particleSeeds(260);
+const puffGeo = roughen(new THREE.IcosahedronGeometry(1, 1), 0.38);
+const dustRing = instances(land.scene, puffGeo, solid(0xffffff, { roughness: 1 }), dustSeeds.length);
+function updateShockwave(t) {
+  const r = shockRadius(t), fade = r > 0 ? sstep(t, 24.6, 25.2) * (1 - sstep(r, 55, 98)) : 0;
+  dome.visible = wall.visible = ringMesh.visible = fade > 0.01;
+  if (dome.visible) {
+    dome.scale.set(r, r * 0.55, r);
+    dome.material.opacity = 0.11 * fade;
+    wall.scale.set(r, 3.6, r);
+    wall.position.y = 2;
+    wall.material.opacity = 0.42 * fade;
+    ringMesh.scale.set(r, r, 9);
+    ringMesh.material.opacity = 0.85 * fade;
+  }
+  dustSeeds.forEach((s, i) => {
+    const a = (i / dustSeeds.length) * Math.PI * 2 + s.a * 0.1;
+    const d = r - 1.5 - s.b * 7, x = Math.cos(a) * d, z = Math.sin(a) * d;
+    const size = fade > 0.01 && d > 3 && clearOfShelter(x, z, 6) ? (0.5 + s.c * 1.6) * fade : 0;
+    place(dustRing, i, x, heightAt(x, z) + size * 0.5 + s.d * 1.2, z, [size, size * 0.75, size], t + s.e * 6, s.a * 6, 0);
+    dustRing.setColorAt(i, tmpColor.set('#c7a982').multiplyScalar(0.8 + s.e * 0.35));
+  });
+  flush(dustRing);
+}
+
+// Awan jamur bertingkat: kepala berbentuk toroid yang berputar, mahkota, kerah, batang, dan kaki debu.
+const capSeeds = particleSeeds(380), crownSeeds = particleSeeds(110), stemSeeds = particleSeeds(240);
+const collarSeeds = particleSeeds(90), baseSeeds = particleSeeds(180), coreSeeds = particleSeeds(110);
+const smokeMat = () => solid(0xffffff, { roughness: 1, emissive: 0x160c0a });
+const capMesh = instances(land.scene, puffGeo, smokeMat(), capSeeds.length + crownSeeds.length, { cast: true });
+const stemMesh = instances(land.scene, puffGeo, smokeMat(), stemSeeds.length + collarSeeds.length + baseSeeds.length);
+const coreMesh = instances(land.scene, puffGeo, basic('#ffffff'), coreSeeds.length);
+const SMOKE = palette(['#5a4a48', '#776460', '#94807a', '#ad978c']), DUSTY = palette(['#8a6c52', '#a48462', '#6f5646']);
+function smokeColor(set, s, hot) {
+  tmpColor.copy(set[Math.floor(s.e * set.length)]);
+  return tmpColor.lerp(fireColor(0.3 + s.d * 0.35, hotColor), hot);
+}
+const hotColor = new THREE.Color();
+function updateCloud(t) {
+  const capY = spline(CAP_Y, t), R = spline(CAP_R, t), r = R * 0.52;
+  const grow = sstep(t, 21.5, 29), hot = 1 - sstep(t, 24, 37);
+  const roll = t < 39 ? (t - 22) * 0.55 : 9.35 + (t - 39) * 0.22;   // putaran pusaran melambat
+  capSeeds.forEach((s, i) => {
+    const around = s.a * Math.PI * 2 + t * 0.015;
+    const turn = s.b * Math.PI * 2 + roll;             // naik di tengah, keluar di atas, turun di tepi
+    const tube = r * (0.55 + s.c * 0.45);
+    const radial = R * 0.78 - Math.cos(turn) * tube;
+    const size = grow * r * (0.27 + s.d * 0.23);
+    place(capMesh, i, Math.cos(around) * radial, capY + Math.sin(turn) * tube * 0.82, Math.sin(around) * radial, size, s.c * 6 + turn * 0.4, s.d * 6, 0);
+    capMesh.setColorAt(i, smokeColor(SMOKE, s, hot * clamp(0.85 - Math.sin(turn) * 0.6, 0, 1)));
+  });
+  crownSeeds.forEach((s, i) => {
+    const around = s.a * Math.PI * 2, radial = Math.sqrt(s.b) * R * 0.72;
+    const y = capY + r * 0.35 + (1 - s.b) * r * 0.85 + Math.sin(t * 0.9 + s.c * 9) * 0.35;
+    const size = grow * r * (0.3 + s.d * 0.28);
+    place(capMesh, capSeeds.length + i, Math.cos(around) * radial, y, Math.sin(around) * radial, size, s.c * 6, s.d * 6 + t * 0.1, 0);
+    capMesh.setColorAt(capSeeds.length + i, smokeColor(SMOKE, s, hot * 0.35));
+  });
+  flush(capMesh);
+  const column = sstep(t, 22.5, 29), top = Math.max(1, capY - r * 0.4);
+  stemSeeds.forEach((s, i) => {
+    const k = fract(s.a + (t - 22) * (t < 39 ? 0.14 : 0.045));
+    const y = k * top;
+    const radius = R * (0.2 + 0.2 * (1 - k) ** 2 + 0.22 * sstep(k, 0.75, 1));
+    const around = s.b * Math.PI * 2 + k * 3 + t * 0.2;
+    const shown = column * sstep(t, 22.5 + k * 4, 24 + k * 4.5);
+    const size = shown * (0.7 + s.c * 1.2) * (0.45 + R * 0.065) * sstep(k, 0, 0.06);
+    place(stemMesh, i, Math.cos(around) * radius * Math.sqrt(0.3 + s.d * 0.7), y, Math.sin(around) * radius * Math.sqrt(0.3 + s.d * 0.7), size, s.c * 6, s.d * 6 + t * 0.2, 0);
+    stemMesh.setColorAt(i, smokeColor(DUSTY, s, hot * sstep(k, 0.35, 1) * 0.75));
+  });
+  collarSeeds.forEach((s, i) => {
+    const around = s.a * Math.PI * 2 + t * 0.05, radial = R * (0.5 + s.b * 0.22);
+    const size = sstep(t, 28, 33) * (0.6 + s.c * 1.1) * R * 0.075;
+    const k = stemSeeds.length + i;
+    place(stemMesh, k, Math.cos(around) * radial, capY * 0.64 + (s.d - 0.5) * 1.4, Math.sin(around) * radial, [size * 1.4, size * 0.6, size * 1.4], 0, s.c * 6, 0);
+    stemMesh.setColorAt(k, tmpColor.set('#cbbbb0').multiplyScalar(0.85 + s.e * 0.2));
+  });
+  baseSeeds.forEach((s, i) => {
+    const spreadOut = sstep(t, 21, 34);
+    const around = s.a * Math.PI * 2, radial = 2 + s.b * s.b * (6 + 17 * spreadOut);
+    const size = sstep(t, 21, 25) * (0.8 + s.c * 2.2) * (1 - s.b * 0.5) * (1 - sstep(t, 50, 65) * 0.45);
+    const x = Math.cos(around) * radial, z = Math.sin(around) * radial, k = stemSeeds.length + collarSeeds.length + i;
+    place(stemMesh, k, x, heightAt(x, z) + size * 0.35 + s.d * (1 - s.b) * 2.4 + Math.sin(t + s.e * 9) * 0.2, z, size, s.c * 6 + t * 0.06, s.d * 6, 0);
+    stemMesh.setColorAt(k, smokeColor(DUSTY, s, hot * 0.2));
+  });
+  flush(stemMesh);
+  coreSeeds.forEach((s, i) => {
+    const around = s.a * Math.PI * 2 + t * 0.1;
+    const turn = s.b * Math.PI * 2 + roll;
+    const radial = R * 0.62 - Math.cos(turn) * r * 0.65;
+    const size = grow * hot * r * (0.2 + s.c * 0.2);
+    place(coreMesh, i, Math.cos(around) * radial, capY - r * 0.25 + Math.sin(turn) * r * 0.5, Math.sin(around) * radial, size, turn, s.d * 6, 0);
+    coreMesh.setColorAt(i, fireColor(0.25 + s.d * 0.55 + hot * 0.2, tmpColor));
+  });
+  flush(coreMesh);
+}
+
+/* ═════════════════════ 7. Bunker pelindung & fallout ═════════════════════ */
+const ROOF_TOP = 5.5;
+const shelter = new THREE.Group();
+shelter.position.set(SHELTER.x, 0, SHELTER.z);
+land.scene.add(shelter);
+{
+  const concrete = { roughness: 0.95 };
+  box(shelter, [10, 0.5, 7.6], 0x77767a, [0, 0.25, 0], concrete);
+  const slab = (w, h, d, hex, x, y, z) => mesh(shelter, roughen(new THREE.BoxGeometry(w, h, d, 6, 4, 4), 0.025), solid(hex, concrete), [x, y, z]);
+  slab(9.6, 3.8, 1.3, 0x9b9a9c, 0, 2.4, -3);           // dinding belakang
+  slab(1.3, 3.8, 5.6, 0xaaa8a6, -4.15, 2.4, 0.4);      // dinding kiri
+  slab(1.3, 3.8, 5.6, 0xaaa8a6, 4.15, 2.4, 0.4);       // dinding kanan
+  slab(10.4, 1.2, 7.8, 0x8d8c90, 0, 4.9, 0);           // atap tebal (depan dibuka: tampak potongan)
+  slab(1.5, 1.6, 0.8, 0x9b9a9c, -2.9, 1.3, 3.2);
+  const berm = instances(shelter, roughen(new THREE.DodecahedronGeometry(1, 0), 0.5), solid(0xffffff), 130, { dynamic: false, cast: true, receive: true });
+  for (let i = 0; i < 130; i++) {
+    const side = i % 3;
+    const x = side === 0 ? -5.8 - rand() * 1.8 : side === 1 ? 5.8 + rand() * 1.8 : spread(12);
+    const z = side === 2 ? -4.6 - rand() * 2 : spread(8);
+    const near = side === 2 ? 1 - (-z - 4.6) / 2.4 : 1 - (Math.abs(x) - 5.8) / 2.2;
+    const s = 0.65 + rand() * 0.9;
+    place(berm, i, x, 0.2 + rand() * 2.8 * clamp(near, 0, 1), z, [s, s * 0.8, s], rand() * 3, rand() * 6, 0);
+    berm.setColorAt(i, pick(palette(['#8a6c48', '#756040', '#6d7040', '#9b7c56'])));
+  }
+  // perlengkapan di dalam
+  for (let level = 0; level < 2; level++) box(shelter, [3.2, 0.14, 0.8], 0x7b5232, [-1.9, 1.35 + level * 1.15, -1.95]);
+  for (let i = 0; i < 7; i++) cylinder(shelter, 0.24, 0.24, 0.6, 7, 0x3f8fd0, [-3.2 + i * 0.45, 1.72 + (i % 2) * 1.15, -1.95]);
+  for (let i = 0; i < 3; i++) cylinder(shelter, 0.55, 0.55, 1.35, 9, 0x2f78b8, [2.9 - i * 1.15, 1.18, -1.65]);
+  box(shelter, [1.1, 0.75, 0.5], 0xf2f2ee, [1.6, 3.1, -2.2]);
+  box(shelter, [0.5, 0.17, 0.06], 0x1fa85a, [1.6, 3.1, -1.92]);
+  box(shelter, [0.17, 0.5, 0.06], 0x1fa85a, [1.6, 3.1, -1.92]);
+  box(shelter, [1.1, 0.65, 0.55], 0x33383f, [-0.1, 0.85, 0.2]);
+  cylinder(shelter, 0.03, 0.03, 1.2, 5, 0xd7dde2, [0.3, 1.7, 0.2]);
+  box(shelter, [0.28, 0.28, 0.06], 0x7dffbb, [-0.35, 0.9, 0.5], { emissive: 0x1f8c55 });
+  mesh(shelter, new THREE.IcosahedronGeometry(0.22, 0), basic('#ffe5a6'), [0.1, 4.0, -0.2], false);
+  const SHIRTS = [0xe8862f, 0x3aa89a, 0x8b63c9];
+  [[-2.3, 0.7], [1.7, 0.9], [2.7, 0.2]].forEach(([x, z], i) => {
+    const s = i === 2 ? 0.78 : 1;
+    cylinder(shelter, 0.28 * s, 0.4 * s, 0.95 * s, 6, SHIRTS[i], [x, 0.5 + 0.48 * s, z]);
+    mesh(shelter, new THREE.IcosahedronGeometry(0.32 * s, 0), solid(0xd9a27c), [x, 0.5 + 1.28 * s, z]);
+    box(shelter, [0.5 * s, 0.22, 0.75 * s], 0x37415a, [x, 0.61, z + 0.35]);
+  });
+}
+shelterLamp.position.set(SHELTER.x, 3.8, SHELTER.z + 0.6);
+
+const FALLOUT = 1100;
+const falloutSeeds = particleSeeds(FALLOUT);
+const fallout = instances(land.scene, new THREE.TetrahedronGeometry(1, 0), basic('#ffffff'), FALLOUT);
+const ASH_TONES = palette(['#e8e0a8', '#c9c4a0', '#a8a58e', '#f2d27a']);
+falloutSeeds.forEach((s, i) => fallout.setColorAt(i, ASH_TONES[i % ASH_TONES.length]));
+// Sinar gamma dari debu di tanah yang diredam dinding: jumlahnya habis di dalam beton.
+const doseRays = instances(land.scene, new THREE.BoxGeometry(0.75, 0.09, 0.09), basic('#c99cff'), 48);
+function updateFallout(t) {
+  const on = t >= 50;
+  fallout.visible = doseRays.visible = on;
+  shelterLamp.intensity = sstep(t, 52, 54) * 26;
+  if (!on) return;
+  falloutSeeds.forEach((s, i) => {
+    const near = i < 700;
+    const x = near ? SHELTER.x + (s.a - 0.5) * 36 : -55 + s.a * 120;
+    const z = near ? SHELTER.z + (s.b - 0.5) * 28 : -50 + s.b * 115;
+    const start = 51.5 + s.c * 9, speed = 2.4 + s.d * 2.6, from = 9 + s.e * 15;
+    const onRoof = Math.abs(x - SHELTER.x) < 5.2 && Math.abs(z - SHELTER.z) < 3.9;
+    const floor = onRoof ? ROOF_TOP + 0.08 : heightAt(x, z) + 0.08;
+    const y = from - speed * (t - start);
+    const resting = y <= floor;
+    const sway = resting ? 0 : Math.sin(t * 1.7 + s.a * 20) * 0.45;
+    const size = t < start ? 0 : (0.06 + s.d * 0.09) * (near ? 1 : 1.7);
+    place(fallout, i, x + sway, Math.max(y, floor), z + sway * 0.5, size, resting ? 0 : t * 3 + s.a * 6, s.b * 6, 0);
+  });
+  fallout.instanceMatrix.needsUpdate = true;
+  for (let i = 0; i < 48; i++) {
+    const side = i % 2 ? 1 : -1, row = Math.floor(i / 2) % 6, k = fract(t * 0.55 + Math.floor(i / 12) / 4 + row * 0.13);
+    const edge = SHELTER.x + side * 4.8, start = edge + side * 6.5;      // permukaan luar dinding
+    const x = lerp(start, edge - side * 0.9, k);
+    const inside = clamp((edge - x) * side / 0.9, 0, 1);                 // meredam di dalam beton
+    const size = sstep(t, 57, 58.5) * (1 - inside);
+    place(doseRays, i, x, 1 + row * 0.55 + (1 - k) * 0.5, SHELTER.z + 3.55 - (row % 2) * 0.5, [size, size, size], 0, 0, side * 0.08);
+    doseRays.setColorAt(i, tmpColor.set('#c99cff'));
+  }
+  flush(doseRays);
+}
+const distanceDots = instances(land.scene, new THREE.OctahedronGeometry(0.45, 0), basic('#6dffae'), 22);
+function updateDistance(t) {
+  const show = sstep(t, 55.2, 56.5) * (1 - sstep(t, 59.5, 60.5));
+  for (let i = 0; i < 22; i++) {
+    const k = (i + fract(t * 1.2)) / 22;
+    const x = SHELTER.x * (1 - k * 0.86), z = SHELTER.z * (1 - k * 0.86);
+    place(distanceDots, i, x, heightAt(x, z) + 1.4, z, show * (1 - k * 0.2), 0, t * 2, 0);
+  }
+  distanceDots.instanceMatrix.needsUpdate = true;
+}
+
+/* ═════════════════════ 8. Laboratorium radiasi: daya tembus ═════════════════════ */
+const LANE = { alpha: -5.2, beta: 0, gamma: 5.2 };
+const SOURCE_Y = 10.5, PAPER_Y = 5.6, ALU_Y = 1.0, LEAD_TOP = -3.2, LEAD_BOTTOM = -6.0, CONCRETE_BOTTOM = -7.8, DETECT_Y = -9.6;
+function slabLayer(y, height, hex, opacity, extra = {}) {
+  const geometry = roughen(new THREE.BoxGeometry(15.6, height, 5.4, 14, Math.max(1, Math.round(height * 2)), 5), 0.012);
+  const m = mesh(lab.scene, geometry, solid(hex, { transparent: true, opacity, depthWrite: false, ...extra }), [0, y, -0.5], false);
+  m.renderOrder = 2;
+  return m;
+}
+slabLayer(PAPER_Y, 0.14, 0xfff6df, 0.62);
+slabLayer(ALU_Y, 0.6, 0xaec2d8, 0.62, { metalness: 0.65, roughness: 0.3 });
+slabLayer((LEAD_TOP + LEAD_BOTTOM) / 2, LEAD_TOP - LEAD_BOTTOM, 0x4d5a78, 0.55, { metalness: 0.5, roughness: 0.45 });
+slabLayer((LEAD_BOTTOM + CONCRETE_BOTTOM) / 2, LEAD_BOTTOM - CONCRETE_BOTTOM - 0.06, 0x8b8a88, 0.6);
+for (const y of [ALU_Y, (LEAD_TOP + LEAD_BOTTOM) / 2]) {
+  for (const x of [-7.3, 7.3]) for (const z of [-2.4, 1.4]) {
+    const bolt = cylinder(lab.scene, 0.2, 0.2, y === ALU_Y ? 0.85 : 3.05, 6, 0x353d4c, [x, y, z], { metalness: 0.7, roughness: 0.35 });
+    bolt.castShadow = false;
+  }
+}
+for (let i = 0; i < 34; i++) {                          // kerikil pada beton
+  mesh(lab.scene, new THREE.DodecahedronGeometry(0.1 + rand() * 0.16, 0), solid(0xb5b1aa),
+    [spread(15), lerp(CONCRETE_BOTTOM + 0.3, LEAD_BOTTOM - 0.3, rand()), 2.22], false);
+}
+const SOURCES = [['alpha', 0xff5560], ['beta', 0x38c8ff], ['gamma', 0xae7bff]].map(([name, hex]) => {
+  const x = LANE[name];
+  cylinder(lab.scene, 0.75, 0.95, 1.2, 8, 0x3b4258, [x, SOURCE_Y + 0.75, 0.7], { metalness: 0.5, roughness: 0.4 });
+  cylinder(lab.scene, 0.45, 0.62, 0.5, 8, hex, [x, SOURCE_Y - 0.05, 0.7], { emissive: hex, emissiveIntensity: 0.55 });
+  const detector = cylinder(lab.scene, 1.15, 1.3, 0.6, 8, 0x2b3247, [x, DETECT_Y, 0.7], { metalness: 0.4 });
+  const lamp = mesh(lab.scene, new THREE.CylinderGeometry(0.75, 0.75, 0.14, 8), basic('#222a3a'), [x, DETECT_Y + 0.38, 0.7], false);
+  return { name, hex, x, detector, lamp };
+});
+{
+  const wallTiles = instances(lab.scene, new THREE.BoxGeometry(2.9, 2.9, 0.5), solid(0xffffff), 15 * 18, { dynamic: false });
+  for (let i = 0; i < 15 * 18; i++) {
+    place(wallTiles, i, (i % 15 - 7) * 3, (Math.floor(i / 15) - 8.5) * 3, -9 - hash(i, 4) * 0.7, 1);
+    wallTiles.setColorAt(i, tmpColor.set('#17233f').multiplyScalar(0.8 + hash(i, 8) * 0.5));
+  }
+}
+const ALPHA_N = 9, BETA_N = 16, GAMMA_N = 220;
+const alphaMesh = instances(lab.scene, new THREE.IcosahedronGeometry(0.24, 1), solid(0xffffff, { emissive: 0x330808 }), ALPHA_N * 4);
+const betaMesh = instances(lab.scene, new THREE.IcosahedronGeometry(0.24, 0), basic('#ffffff'), BETA_N * 6);
+const gammaMesh = instances(lab.scene, new THREE.BoxGeometry(0.17, 0.34, 0.17), basic('#ffffff'), GAMMA_N * 2);
+const hits = instances(lab.scene, new THREE.TetrahedronGeometry(0.16, 0), basic('#ffffff'), 90);
+const alphaSeeds = particleSeeds(ALPHA_N), betaSeeds = particleSeeds(BETA_N), hitSeeds = particleSeeds(90);
+const BETA_COLOR = color('#7ae2ff'), GAMMA_COLOR = color('#d3aaff');
+const He = [[-0.2, 0.17, 0, true], [0.2, 0.17, 0.05, false], [-0.17, -0.19, 0.08, false], [0.18, -0.18, -0.05, true]];
+const ALPHA_FROM = 39.7, BETA_FROM = 42.4, GAMMA_FROM = 45.2;
+function updateLab(t) {
+  alphaSeeds.forEach((s, i) => {                        // inti helium: 2 proton + 2 neutron
+    const period = 2.1, age = mod(t - ALPHA_FROM - (i / ALPHA_N) * period, period), born = t - age;
+    const travel = age * 4.6, y = SOURCE_Y - 0.4 - travel, stop = PAPER_Y + 0.35 + s.b * 0.18;
+    const resting = y < stop;
+    const size = born >= ALPHA_FROM ? (resting ? Math.max(0, 1 - (travel - (SOURCE_Y - 0.4 - stop)) / 1.6) : 1) : 0;
+    const cx = LANE.alpha + (s.a - 0.5) * 2.4, cy = Math.max(y, stop);
+    He.forEach(([ox, oy, oz, proton], k) => {
+      const spin = resting ? 0 : age * 3 + s.c * 6;
+      place(alphaMesh, i * 4 + k, cx + (ox * Math.cos(spin) - oy * Math.sin(spin)) * size, cy + (ox * Math.sin(spin) + oy * Math.cos(spin)) * size, 0.7 + (s.d - 0.5) * 1.4 + oz * size, size);
+      alphaMesh.setColorAt(i * 4 + k, proton ? PROTON : tmpColor.set('#ffd0d4'));
+    });
+  });
+  flush(alphaMesh);
+  betaSeeds.forEach((s, i) => {                         // elektron cepat
+    const period = 1.7, age = mod(t - BETA_FROM - (i / BETA_N) * period, period), born = t - age;
+    const stop = ALU_Y + 0.12 - s.b * 0.22, speed = 9.5;
+    for (let k = 0; k < 6; k++) {
+      const a = age - k * 0.035, y = SOURCE_Y - 0.4 - a * speed;
+      const over = clamp((stop - y) / speed / 0.3, 0, 1);
+      const scatter = y < PAPER_Y ? Math.sin(a * 30 + s.c * 9) * 0.14 : 0;
+      const size = born >= BETA_FROM && a > 0 ? (1 - k * 0.15) * (1 - over) : 0;
+      place(betaMesh, i * 6 + k, LANE.beta + (s.a - 0.5) * 2.4 + scatter, Math.max(y, stop), 0.7 + (s.d - 0.5) * 1.4, size);
+      betaMesh.setColorAt(i * 6 + k, BETA_COLOR);
+    }
+  });
+  flush(betaMesh);
+  for (let ray = 0; ray < 2; ray++) {                   // gelombang elektromagnetik yang melemah
+    const reach = Math.max(0, t - GAMMA_FROM - ray * 0.3) * 6.5;
+    const x0 = LANE.gamma + (ray ? 0.75 : -0.75);
+    for (let i = 0; i < GAMMA_N; i++) {
+      const dist = (i / GAMMA_N) * (SOURCE_Y - 0.4 - DETECT_Y - 0.5), y = SOURCE_Y - 0.4 - dist;
+      const phase = dist * 5.2 - t * 17 + ray * 2;
+      let strength = 1;
+      if (y < LEAD_TOP) strength = Math.exp(-(LEAD_TOP - y) * 0.52);       // peluruhan eksponensial dalam perisai
+      if (y < CONCRETE_BOTTOM) strength = Math.exp(-(LEAD_TOP - CONCRETE_BOTTOM) * 0.52) * 2;
+      const shown = dist < reach ? 1 : 0;
+      const slope = Math.atan(Math.cos(phase) * 0.45 * 5.2);
+      place(gammaMesh, ray * GAMMA_N + i, x0 + Math.sin(phase) * 0.45, y, 0.7, [shown * (0.2 + 0.8 * strength), shown * (0.35 + 0.65 * Math.min(1, strength * 3)), shown * (0.2 + 0.8 * strength)], 0, 0, slope);
+      gammaMesh.setColorAt(ray * GAMMA_N + i, tmpColor.copy(GAMMA_COLOR).multiplyScalar(0.45 + 0.55 * strength));
+    }
+  }
+  flush(gammaMesh);
+  hitSeeds.forEach((s, i) => {
+    const lane = i % 3;
+    const from = [ALPHA_FROM + 1.1, BETA_FROM + 1.2, GAMMA_FROM + 2.2][lane];
+    const y = [PAPER_Y + 0.35, ALU_Y + 0.35, lerp(LEAD_TOP, LEAD_BOTTOM + 0.6, s.d * s.d)][lane];
+    const x = [LANE.alpha, LANE.beta, LANE.gamma][lane] + (s.a - 0.5) * 2.2;
+    const age = fract(t * (0.9 + s.b * 0.8) + s.c);
+    const size = t > from ? Math.sin(Math.PI * age) * 0.9 : 0;
+    place(hits, i, x + (s.e - 0.5) * age * 1.6, y + age * (lane === 2 ? (s.b - 0.5) : 0.8), 1.45, size, age * 9, s.a * 6, 0);
+    hits.setColorAt(i, tmpColor.set(['#ffb0a8', '#bdf0ff', '#e6ccff'][lane]));
+  });
+  flush(hits);
+  const arrive = GAMMA_FROM + (SOURCE_Y - DETECT_Y) / 6.5;
+  SOURCES.forEach((src) => {
+    const leak = src.name === 'gamma' && t > arrive;
+    src.lamp.material.color.set(leak ? '#b48cff' : '#222a3a');
+    if (leak) src.lamp.material.color.multiplyScalar(0.65 + 0.2 * Math.sin(t * 8));
+  });
+}
+
+/* ═════════════════════ 9. Kamera sinematik ═════════════════════ */
+// [detik, target x, y, z, azimut°, elevasi°, jarak] — jarak untuk rasio 9:16
+const SHOTS = [
+  { stage: atom, from: 0, keys: [
+    [0, -2.2, -0.6, 0, -6, 4, 25], [2.8, -0.7, -1.2, 0, 0, 5, 19], [4.6, 0, -1.3, 0, 6, 6, 19], [6.2, 0, -2.2, 0, 10, 6, 33],
+    [8.3, 0, -3.2, 0, 14, 7, 49], [10.4, 0, -4.4, 0, -10, 7, 66], [13, 0, -5.6, 0, 6, 8, 82]] },
+  { stage: land, from: 13, keys: [
+    [13, 0, 1, 0, 22, 9, 50], [16, 0, 2, 0, 26, 9, 54], [20, 0, 2, 0, 33, 12, 66], [24.5, 0, 4, 0, 36, 18, 90],
+    [28, 0, 3, 0, 30, 28, 128], [31.5, 0, 12, 0, 20, 19, 142], [35, 0, 19, 0, 12, 13, 138], [39, 0, 23, 0, 4, 10, 134]] },
+  { stage: lab, from: 39, keys: [
+    [39, -1.6, -2.4, 0, -22, 14, 49], [41.6, -1.2, -2.2, 0, -14, 13, 47], [44.5, 0, -3, 0, -4, 12, 47],
+    [48.5, 0.9, -4, 0, 12, 12, 47], [52, 0, -3.4, 0, 20, 15, 51]] },
+  { stage: land, from: 52, keys: [
+    [52, 13, 8, 32, 22, 12, 66], [55.2, 18, 2, 42, 24, 19, 48], [57.6, 22, 0.6, 48, 6, 15, 33],
+    [61, 22, 0.6, 48, -17, 14, 31], [65, 17, 9, 32, 7, 13, 82]] }
+];
+const shotAt = (t) => { let i = SHOTS.length - 1; while (t < SHOTS[i].from) i--; return i; };
+const wantPosition = new THREE.Vector3(), wantTarget = new THREE.Vector3(), smoothPosition = new THREE.Vector3();
+let autoCamera = true, cameraReady = false, playing = false, shotIndex = -1;
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function updateCamera(t, dt) {
+  const index = shotAt(t);
+  if (index !== shotIndex) { shotIndex = index; cameraReady = false; setAutoCamera(true); }
+  if (!autoCamera) { controls.update(); return; }
+  const keys = SHOTS[index].keys;
+  const [x, y, z, az, el, dist] = [1, 2, 3, 4, 5, 6].map((c) => spline(keys, t, c));
+  const d = dist * Math.max(1, (9 / 16) / camera.aspect) * (camera.aspect > 0.8 ? 0.9 : 1);
+  const a = degToRad(az), e = degToRad(el);
+  wantTarget.set(x, y, z);
+  wantPosition.set(x + d * Math.cos(e) * Math.sin(a), y + d * Math.sin(e), z + d * Math.cos(e) * Math.cos(a));
+  const k = cameraReady ? 1 - Math.exp(-dt * 5) : 1;
+  if (!cameraReady) { smoothPosition.copy(wantPosition); controls.target.copy(wantTarget); }
+  cameraReady = true;
+  smoothPosition.lerp(wantPosition, k);
+  controls.target.lerp(wantTarget, k);
+  camera.position.copy(smoothPosition);
+  if (playing && !calm) {                              // getaran: fisi, detonasi, dan gelombang kejut
+    const impulse = (at, power, decay) => (t > at ? power * Math.exp(-(t - at) * decay) : 0);
+    const shake = impulse(SPLIT, 0.28, 3.5) + impulse(13.1, 0.8, 1.2) + impulse(29.5, 0.9, 1.1);
+    camera.position.x += (Math.sin(t * 53) + Math.sin(t * 31)) * 0.5 * shake;
+    camera.position.y += (Math.sin(t * 47) + Math.sin(t * 23)) * 0.5 * shake;
+  }
+  camera.lookAt(controls.target);
+}
+
+/* ═════════════════════ 10. Label 3D & HUD ═════════════════════ */
+const fragmentAt = (sign, t) => {
+  const age = Math.max(0, t - SPLIT);
+  const travel = sign > 0 ? 6.2 * (1 - Math.exp(-age * 1.5)) + age * 0.55 : -(4.4 * (1 - Math.exp(-age * 1.5)) + age * 0.38);
+  return AXIS.map((v) => v * travel);
+};
+const LABELS = [
+  ['Neutron', () => neutronAt(0, now) || [0, 0, 0], 0.3, 2.8],
+  ['Uranium-235: 92 proton, 143 neutron', () => [0.4, -2.6, 2], 0.6, 3.2, 'center'],
+  ['Uranium-236 (tidak stabil)', () => [0, -3, 2], 3.3, 4.55, 'center'],
+  ['Kripton-92', () => fragmentAt(1, now), 5.2, 7.4],
+  ['Barium-141', () => fragmentAt(-1, now), 5.2, 7.4],
+  ['Energi + 3 neutron', () => [0, 0, 2], 4.75, 6.6],
+  ['Inti U-235 lain', () => targets2[2], 6.6, 8.2],
+  ['Bola api', () => [4, fireball.position.y + fireball.scale.y * 0.7, 4], 14.5, 22],
+  ['Menara & bangunan uji', () => [-24, 9, 14], 20, 25.5],
+  ['Gelombang kejut', () => { const r = shockRadius(now); return [-r * 0.45, 1.5, r * 0.89]; }, 26.3, 30.5],
+  ['Kepala awan', () => [7, spline(CAP_Y, now) + 6, 6], 32.5, 39],
+  ['Batang awan', () => [3, spline(CAP_Y, now) * 0.4, 3], 32.5, 39],
+  ['Debu terangkat', () => [-14, 3, 12], 33.5, 39],
+  ['α Alfa', () => [LANE.alpha, SOURCE_Y + 2.1, 0.7], 39.4, 52, 'center alpha'],
+  ['β Beta', () => [LANE.beta, SOURCE_Y + 2.1, 0.7], 39.4, 52, 'center beta'],
+  ['γ Gamma', () => [LANE.gamma, SOURCE_Y + 2.1, 0.7], 39.4, 52, 'center gamma'],
+  ['Kertas', () => [-5.2, PAPER_Y - 1, 2.3], 39.6, 52, 'center'],
+  ['Pelat aluminium', () => [-4.4, ALU_Y - 1.2, 2.3], 39.9, 52, 'center'],
+  ['Timbal tebal', () => [-4.4, -4.6, 2.4], 40.2, 52, 'center'],
+  ['Beton', () => [-5.2, -7, 2.4], 40.4, 52, 'center'],
+  ['Berhenti', () => [LANE.alpha + 0.4, PAPER_Y + 0.9, 1.5], 41.2, 52, 'center alpha'],
+  ['Berhenti', () => [LANE.beta + 0.4, ALU_Y + 1.1, 1.5], 44, 52, 'center beta'],
+  ['Melemah', () => [LANE.gamma - 0.5, -4.7, 2.4], 47.3, 52, 'center gamma'],
+  ['Sebagian kecil lolos', () => [LANE.gamma - 0.9, DETECT_Y - 1.1, 1.5], 48.4, 52, 'center gamma'],
+  ['Fallout', () => [SHELTER.x - 4, 8.5, SHELTER.z + 2], 53, 57],
+  ['Jarak dari titik ledakan', () => [14, 2.5, 30.5], 55.8, 59.5, 'safe'],
+  ['Atap & dinding beton tebal', () => [SHELTER.x - 3.6, 5.4, SHELTER.z + 4], 57.6, 62.5, 'safe'],
+  ['Perisai meredam radiasi', () => [SHELTER.x + 4.5, 2.2, SHELTER.z + 4], 58.6, 62.5, 'gamma'],
+  ['Berlindung di dalam', () => [SHELTER.x + 1.7, 2.2, SHELTER.z + 1.2], 62, 65.1, 'safe']
+].map(([text, position, from, to, kind]) => {
+  const el = document.createElement('div');
+  el.className = `label ${kind || ''}`;
+  const span = document.createElement('span');
+  span.textContent = text;
+  el.append(span);
+  $('labels').append(el);
+  return { el, span, position, from, to, centered: (kind || '').includes('center') };
+});
+const projected = new THREE.Vector3();
+function updateLabels(t) {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  const captionTop = $('bottom').offsetTop - 6;
+  const hudBottom = t >= 55 ? $('protect').offsetTop + $('protect').offsetHeight + 14 : h * 0.135;
+  for (const label of LABELS) {
+    let show = t >= label.from && t < label.to;
+    if (show) {
+      projected.set(...label.position()).project(camera);
+      let x = (projected.x + 1) / 2 * w;
+      const y = (1 - projected.y) / 2 * h, width = label.span.offsetWidth;
+      show = projected.z < 1 && x > w * 0.02 && x < w * 0.98 && y > hudBottom && y < captionTop;
+      if (label.centered) x = clamp(x, width / 2 + 6, w - width / 2 - 6);
+      label.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      label.el.classList.toggle('flip', !label.centered && x + width + 16 > w);
+    }
+    label.el.classList.toggle('show', show);
+  }
+}
+const chainSteps = [...$('chain').querySelectorAll('b')];
+const chips = [...$('chips').children];
+function updateOverlays(t) {
+  $('chain').classList.toggle('show', t > 0.5 && t < 12.6);
+  const generation = t < SPLIT ? 0 : t < 8.0 ? 1 : t < 10.3 ? 2 : 3;
+  chainSteps.forEach((el, i) => el.classList.toggle('on', i === generation));
+  $('protect').classList.toggle('show', t >= 55);
+  [55.2, 55.8, 57.6].forEach((at, i) => chips[[0, 1, 2][i]].classList.toggle('on', t >= at));
+
+  const sky = {
+    skyAtom: t < 13 ? 1 : 0,
+    skyLab: t >= 39 && t < 52 ? 1 : 0,
+    skyDay: t >= 13 && t < 39 ? 1 : 0,
+    skyBlast: t >= 13 && t < 39 ? 1 - sstep(t, 24, 37) * 0.75 : 0,
+    skyAsh: t >= 52 ? 1 : t >= 30 && t < 39 ? sstep(t, 30, 39) * 0.45 : 0
+  };
+  for (const [id, value] of Object.entries(sky)) $(id).style.opacity = value.toFixed(3);
+  // satu kilatan halus saat detonasi (diredam bila pengguna mengurangi gerak)
+  const flash = sstep(t, 12.5, 13) * (1 - sstep(t, 13.05, 14.6));
+  $('flash').style.opacity = (flash * (calm ? 0.35 : 0.95)).toFixed(3);
+  const fadeAt = (c) => sstep(t, c - 0.45, c) * (1 - sstep(t, c, c + 0.55));
+  $('fade').style.opacity = Math.max(fadeAt(39), fadeAt(52)).toFixed(3);
+}
+
+/* ═════════════════════ 11. Pemutar & UI ═════════════════════ */
+let timeMs = 0, anchor = 0, segment = -1, resumeOnVisible = false, now = 0;
+const ICON_PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+const ICON_PAUSE = '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>';
+function setPlaying(next) {
+  if (next && timeMs >= DURATION) seekTo(0);
+  playing = next;
+  anchor = performance.now() - timeMs;
+  $('play').innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
+  $('play').setAttribute('aria-label', playing ? 'Jeda' : 'Putar');
+}
+function seekTo(ms) {
+  timeMs = clamp(ms, 0, DURATION);
+  anchor = performance.now() - timeMs;
+}
+function setAutoCamera(on) {
+  if (on && !autoCamera) smoothPosition.copy(camera.position);
+  autoCamera = on;
+  $('autoCam').hidden = on;
+}
+function restart() { seekTo(0); setAutoCamera(true); cameraReady = false; setPlaying(true); }
+
+const barFills = SEGMENTS.map((s) => {
+  const bar = document.createElement('div'), fill = document.createElement('i');
+  bar.style.flex = String(s.end - s.start);
+  bar.append(fill);
+  $('bars').append(bar);
+  return fill;
+});
+const timeText = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function updateUI(t) {
+  let index = SEGMENTS.findIndex((s) => t < s.end);
+  if (index < 0) index = SEGMENTS.length - 1;
+  if (index !== segment) {
+    segment = index;
+    const s = SEGMENTS[index];
+    $('chapter').textContent = `${index + 1}/5 · ${timeText(s.start)}–${timeText(s.end)}`;
+    $('capTitle').textContent = s.title;
+    $('capText').textContent = s.text;
+    $('capTip').textContent = s.tip ? `⚠ ${s.tip}` : '';
+    $('capTip').hidden = !s.tip;
+    $('caption').classList.remove('enter');
+    void $('caption').offsetWidth;                     // ulangi animasi masuk
+    $('caption').classList.add('enter');
+  }
+  SEGMENTS.forEach((s, i) => { barFills[i].style.width = `${clamp((t - s.start) / (s.end - s.start), 0, 1) * 100}%`; });
+  $('clock').textContent = `${timeText(t)} / 01:05`;
+  $('seek').value = String(Math.round(t * 1000));
+  $('seek').setAttribute('aria-valuetext', `${timeText(t)}, ${SEGMENTS[index].title}`);
+}
+
+$('play').onclick = () => setPlaying(!playing);
+$('restart').onclick = restart;
+$('autoCam').onclick = () => setAutoCamera(true);
+$('seek').oninput = (e) => { seekTo(Number(e.target.value)); setAutoCamera(true); };
+$('hideUi').onclick = () => stage.classList.add('clean');
+
+// Seret = jelajah bebas; ketuk (tanpa seret) = tampilkan kontrol pada mode layar bersih.
+let down = null;
+renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) setAutoCamera(false);
+});
+window.addEventListener('pointerup', (e) => {
+  if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) <= 6) stage.classList.remove('clean');
+  down = null;
+});
+window.addEventListener('pointercancel', () => { down = null; });
+renderer.domElement.addEventListener('wheel', () => setAutoCamera(false), { passive: true });
+window.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const onControl = e.target instanceof Element && e.target.closest('button, input');
+  if (e.code === 'Space' && !onControl) { e.preventDefault(); setPlaying(!playing); }
+  else if (e.key.toLowerCase() === 'r') restart();
+  else if (e.key === 'Escape') stage.classList.remove('clean');
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { resumeOnVisible = playing; if (playing) setPlaying(false); }
+  else { if (resumeOnVisible) setPlaying(true); resumeOnVisible = false; }
+});
+
+function resize() {
+  const w = Math.max(1, stage.clientWidth), h = Math.max(1, stage.clientHeight);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+}
+new ResizeObserver(resize).observe(stage);
+resize();
+
+/* ═════════════════════ 12. Loop utama ═════════════════════ */
+// Hanya panggung yang sedang tampil yang diperbarui dan dirender.
+function updateWorld(t) {
+  const active = SHOTS[shotAt(t)].stage;
+  if (active === atom) {
+    updateNucleons(t);
+    updateBursts(t);
+  } else if (active === lab) {
+    updateLab(t);
+  } else {
+    updateGround(t);
+    updateStructures(t);
+    updateFireball(t);
+    updateShockwave(t);
+    updateCloud(t);
+    updateFallout(t);
+    updateDistance(t);
+    const dim = sstep(t, 30, 52);
+    land.sun.intensity = 2.2 - dim * 0.7;
+    land.hemi.intensity = 1.15 - dim * 0.2;
+  }
+  updateOverlays(t);
+}
+// Turunkan resolusi bertahap bila perangkat tidak sanggup menjaga laju frame.
+let renderedTime = -1, lastNow = performance.now(), frames = 0, windowStart = lastNow;
+function adaptQuality(stamp) {
+  frames++;
+  if (stamp - windowStart < 2500) return;
+  const fps = frames * 1000 / (stamp - windowStart);
+  frames = 0; windowStart = stamp;
+  if (fps < 50 && pixelRatio > 1) {
+    pixelRatio = Math.max(1, pixelRatio - 0.25);
+    renderer.setPixelRatio(pixelRatio);
+    resize();
+  }
+}
+function frame() {
+  const stamp = performance.now();
+  const dt = Math.min(0.1, (stamp - lastNow) / 1000);
+  lastNow = stamp;
+  if (playing) {
+    timeMs = Math.min(DURATION, stamp - anchor);       // jam dinding: durasi tidak bergantung FPS
+    if (timeMs >= DURATION) setPlaying(false);
+  }
+  const t = now = timeMs / 1000;
+  if (t !== renderedTime) { updateWorld(t); updateUI(t); renderedTime = t; }
+  updateCamera(t, dt);
+  camera.updateMatrixWorld();
+  updateLabels(t);
+  renderer.render(SHOTS[shotIndex].stage.scene, camera);
+  adaptQuality(stamp);
+}
+
+// Siapkan semua panggung dan kompilasi shader lebih dulu agar transisi tidak tersendat.
+for (const t of [65, 45, 0]) {
+  updateWorld(t);
+  updateCamera(t, 0);
+  renderer.compile(SHOTS[shotAt(t)].stage.scene, camera);
+}
+updateUI(0);
+$('loading').hidden = true;
+setPlaying(true);
+lastNow = windowStart = performance.now();
+renderer.setAnimationLoop(frame);
+</script>
+</body>
+</html>
