@@ -169,6 +169,16 @@ if '<style data-autoclaw-render' not in html:
 else:
     notes.append("css    : mode render sudah ada")
 
+GENERATOR = '<meta name="generator" content="3d-v2-html-to-mp4">'
+if GENERATOR not in html:
+    if "</head>" in html:
+        html = html.replace("</head>", "  " + GENERATOR + "\n</head>", 1)
+    else:
+        html = GENERATOR + html
+    notes.append("meta   : tag generator ditambahkan")
+else:
+    notes.append("meta   : tag generator sudah ada")
+
 if not re.search(r"window\.__renderAt\s*=", html):
     sys.stderr.write("✖ Injeksi hook gagal diverifikasi.\n")
     sys.exit(4)
