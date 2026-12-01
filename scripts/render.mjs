@@ -174,6 +174,8 @@ async function main() {
       reducedMotion: 'no-preference',
     });
     const page = await context.newPage();
+    page.setDefaultTimeout(180_000);
+    page.setDefaultNavigationTimeout(180_000);
 
     page.on('pageerror', (err) => {
       pageErrors.push(String(err && err.message ? err.message : err));
@@ -229,8 +231,8 @@ async function main() {
       await page.evaluate((ms) => window.__renderAt(ms), tMs);
 
       const buffer = USE_PNG
-        ? await page.screenshot({ type: 'png', caret: 'hide' })
-        : await page.screenshot({ type: 'jpeg', quality: 95, caret: 'hide' });
+        ? await page.screenshot({ type: 'png', caret: 'hide', timeout: 180_000 })
+        : await page.screenshot({ type: 'jpeg', quality: 95, caret: 'hide', timeout: 180_000 });
       if (i === 0) firstFrameHash = createHash('sha1').update(buffer).digest('hex');
       if (i === midIndex) midFrameHash = createHash('sha1').update(buffer).digest('hex');
 
