@@ -116,6 +116,20 @@
   #loading { position:absolute; inset:0; display:grid; place-content:center; text-align:center; padding:8cqw;
     background:#0a0718; z-index:5; font-size:14px; line-height:1.5; }
 </style>
+
+<style data-autoclaw-render>
+  /* mode render (?render=1): buang chrome UI, pertahankan konten/caption */
+  html[data-autoclaw-render] header,
+  html[data-autoclaw-render] #controls,
+  html[data-autoclaw-render] #progress,
+  html[data-autoclaw-render] #loading,
+  html[data-autoclaw-render] #seek,
+  html[data-autoclaw-render] #hideUi,
+  html[data-autoclaw-render] #autoCam { display: none !important; }
+  html[data-autoclaw-render] #stage { border-radius: 0 !important; box-shadow: none !important; }
+  html[data-autoclaw-render], html[data-autoclaw-render] body { cursor: none; }
+</style>
+
 </head>
 <body>
 
