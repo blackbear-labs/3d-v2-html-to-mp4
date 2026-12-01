@@ -44,6 +44,7 @@ const FPS = Number(cli('fps', process.env.FPS || 30));
 const CRF = String(cli('crf', process.env.CRF || 20));
 const PRESET = String(cli('preset', process.env.PRESET || 'medium'));
 const LIMIT = Number(cli('limit', process.env.MAX_FRAMES || 0)) || 0;
+const START_SEC = Number(cli('start', process.env.START_SEC || 0)) || 0;
 const USE_PNG = flag('png') || process.env.FRAME_FORMAT === 'png';
 const OUT = resolve(ROOT, cli('out', process.env.OUT || 'dist/output.mp4'));
 const STORYBOARD = resolve(ROOT, 'build/storyboard.json');
@@ -137,7 +138,11 @@ async function main() {
     throw new Error('build/audio_master.wav tidak ada — jalankan: python scripts/gen_tts.py');
   }
 
-  const totalFrames = LIMIT > 0 ? Math.min(LIMIT, Math.round((totalMs / 1000) * FPS)) : Math.round((totalMs / 1000) * FPS);
+  const totalFramesAll = Math.round((totalMs / 1000) * FPS);
+  const startFrame = Math.min(totalFramesAll - 1, Math.round(START_SEC * FPS));
+  const totalFrames = LIMIT > 0
+    ? Math.min(LIMIT, totalFramesAll - startFrame)
+    : totalFramesAll - startFrame;
   if (totalFrames <= 0) throw new Error('tidak ada frame untuk dirender');
 
   mkdirSync(dirname(OUT), { recursive: true });
@@ -176,6 +181,9 @@ async function main() {
     const page = await context.newPage();
     page.setDefaultTimeout(180_000);
     page.setDefaultNavigationTimeout(180_000);
+    // Screenshot lewat CDP ~5x lebih cepat daripada page.screenshot() pada scene berat
+    // (page.screenshot menunggu stabilisasi compositor, 3-4 s/frame di SwiftShader).
+    const cdp = await context.newCDPSession(page);
 
     page.on('pageerror', (err) => {
       pageErrors.push(String(err && err.message ? err.message : err));
@@ -227,12 +235,17 @@ async function main() {
     const started = Date.now();
 
     for (let i = 0; i < totalFrames; i++) {
-      const tMs = Math.round((i / FPS) * 1000);
+      const frameIndex = startFrame + i;
+      const tMs = Math.round((frameIndex / FPS) * 1000);
       await page.evaluate((ms) => window.__renderAt(ms), tMs);
 
-      const buffer = USE_PNG
-        ? await page.screenshot({ type: 'png', caret: 'hide', timeout: 180_000 })
-        : await page.screenshot({ type: 'jpeg', quality: 95, caret: 'hide', timeout: 180_000 });
+      const shot = await cdp.send('Page.captureScreenshot', {
+        format: USE_PNG ? 'png' : 'jpeg',
+        ...(USE_PNG ? {} : { quality: 95 }),
+        fromSurface: true,
+        captureBeyondViewport: false,
+      });
+      const buffer = Buffer.from(shot.data, 'base64');
       if (i === 0) firstFrameHash = createHash('sha1').update(buffer).digest('hex');
       if (i === midIndex) midFrameHash = createHash('sha1').update(buffer).digest('hex');
 

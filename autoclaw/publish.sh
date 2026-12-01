@@ -130,20 +130,118 @@ SNIPPET = r"""
 })();
 """
 
+SNIPPET_CLOCK = r"""
+/* === autoclaw render hook (clock-driven, auto-injected by autoclaw/publish.sh) === */
+(() => {
+  const RENDER = new URLSearchParams(location.search).get('render') === '1';
+  if (RENDER) {
+    document.documentElement.setAttribute('data-autoclaw-render', '');
+    const startEl = document.getElementById('start');
+    if (startEl) startEl.remove();
+  }
+
+  let sceneState = null;
+  if (typeof st === 'object' && st) sceneState = st;
+  else if (typeof state === 'object' && state) sceneState = state;
+
+  const durSec = typeof DUR === 'number' ? DUR
+    : typeof DURATION === 'number' ? (DURATION > 1000 ? DURATION / 1000 : DURATION)
+    : null;
+
+  // Jam virtual: loop internal memakai performance.now(), jadi waktunya bisa dikendalikan.
+  const base = performance.now() + 5000;
+  window.__vtMs = 0;
+  try {
+    performance.now = () => base + window.__vtMs;
+  } catch (_) { /* biarkan */ }
+
+  window.__renderAt = (msRaw) => {
+    let ms = Number(msRaw) || 0;
+    if (ms < 0) ms = 0;
+    if (durSec !== null && ms > durSec * 1000) ms = durSec * 1000;
+    const step = 1000 / (window.__autoclawFPS || 30);
+
+    window.__vtMs = ms;
+    if (sceneState) {
+      sceneState.playing = true;
+      sceneState.started = true;
+      sceneState.t = Math.max(0, (ms - step) / 1000);
+    }
+
+    // Jalur cepat: callback loop sudah ditangkap publish.sh -> satu render per frame.
+    if (typeof window.__autoclawFrame === 'function') {
+      window.__autoclawFrame(base + ms, 0);
+      return ms / 1000;
+    }
+
+    // Cadangan: tunggu dua rAF agar loop internal sempat merender.
+    return new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve(ms / 1000)));
+    });
+  };
+})();
+"""
+
 RENDER_CSS = """
 <style data-autoclaw-render>
   /* mode render (?render=1): buang chrome UI, pertahankan konten/caption */
   html[data-autoclaw-render] header,
+  html[data-autoclaw-render] .top,
   html[data-autoclaw-render] #controls,
+  html[data-autoclaw-render] #ctl,
+  html[data-autoclaw-render] #start,
   html[data-autoclaw-render] #progress,
   html[data-autoclaw-render] #loading,
   html[data-autoclaw-render] #seek,
   html[data-autoclaw-render] #hideUi,
   html[data-autoclaw-render] #autoCam { display: none !important; }
   html[data-autoclaw-render] #stage { border-radius: 0 !important; box-shadow: none !important; }
+  /* blur latar mahal di renderer software; ganti dengan latar solid senada */
+  html[data-autoclaw-render] #cap,
+  html[data-autoclaw-render] #caption {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  html[data-autoclaw-render] #cap { background: rgba(8, 12, 24, .88) !important; }
   html[data-autoclaw-render], html[data-autoclaw-render] body { cursor: none; }
 </style>
 """
+
+def capture_loop(document):
+    """Ganti `renderer.setAnimationLoop(fn)` -> `window.__autoclawFrame = fn; renderer.setAnimationLoop(null)`."""
+    call = "renderer.setAnimationLoop("
+    idx = document.find(call)
+    if idx < 0:
+        return None
+    start = idx + len(call)
+    depth = 1
+    i = start
+    quote = None
+    while i < len(document) and depth > 0:
+        ch = document[i]
+        if quote:
+            if ch == "\\":
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
+        elif ch in "'\"`":
+            quote = ch
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        i += 1
+    if depth != 0:
+        return None
+    arg_end = i - 1
+    semi = document.find(";", arg_end)
+    if semi < 0 or semi - arg_end > 4:
+        return None
+    arg = document[start:arg_end].strip()
+    replacement = "window.__autoclawFrame = " + arg + ";\nrenderer.setAnimationLoop(null);"
+    return document[:idx] + replacement + document[semi + 1:]
+
 
 if re.search(r"window\.__renderAt\s*=", html):
     notes.append("hook   : sudah ada (tidak disuntik ulang)")
@@ -156,9 +254,28 @@ else:
     if module is None:
         sys.stderr.write('✖ Tidak menemukan <script type="module"> untuk menyuntikkan hook.\n')
         sys.exit(3)
+
+    body = module.group(2)
+    clock_mode = (
+        re.search(r"setAnimationLoop\s*\(", body) is not None
+        and re.search(r"performance\.now\s*\(", body) is not None
+        and re.search(r"function\s+updateWorld", body) is None
+    )
+
+    snippet = SNIPPET_CLOCK if clock_mode else SNIPPET
+    if clock_mode:
+        captured = capture_loop(html)
+        if captured is not None:
+            html = captured
+            notes.append("loop   : callback setAnimationLoop ditangkap (frame-sync)")
+            scripts = list(re.finditer(r"<script\b([^>]*)>(.*?)</script>", html, re.S | re.I))
+            module = [m for m in scripts if "module" in m.group(1).lower()][-1]
+        else:
+            notes.append("loop   : tidak bisa ditangkap, pakai jalur rAF")
+
     insert_at = module.end(2)
-    html = html[:insert_at] + "\n" + SNIPPET + "\n" + html[insert_at:]
-    notes.append("hook   : disuntikkan ke <script type=module>")
+    html = html[:insert_at] + "\n" + snippet + "\n" + html[insert_at:]
+    notes.append("hook   : disuntikkan ke <script type=module> (" + ("clock-driven" if clock_mode else "scene-graph") + ")")
 
 if '<style data-autoclaw-render' not in html:
     if "</head>" in html:

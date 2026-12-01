@@ -101,6 +101,7 @@ disajikan lewat HTTP server lokal, jadi tidak ada masalah CORS `file://`.
 | `TTS_RATE` | `+0%` | `gen_tts.py` |
 | `OUT` | `dist/output.mp4` | `render.mjs` |
 | `MAX_FRAMES` | `0` (semua) | `render.mjs` — untuk uji cepat |
+| `START_SEC` | `0` | `render.mjs` — mulai dari detik tertentu (debug) |
 | `SKIP_AUDIO=1` | – | `render.mjs` |
 | `PUBLISH_NO_PUSH=1` | – | `publish.sh` — commit lokal saja |
 
@@ -114,7 +115,12 @@ Actions → render-mp4 → Run workflow → isi width/height/fps/tts_voice
 
 - **Determinisme**: `window.__renderAt(t)` menghentikan loop animasi internal lalu
   merender satu frame pada waktu `t`, jadi hasil tidak bergantung pada kecepatan
-  mesin runner.
+  mesin runner. `publish.sh` memilih dua varian adaptor otomatis:
+  *scene-graph* (episode dengan `updateWorld`/`SHOTS`, seperti `Nuklir.html`) dan
+  *clock-driven* (episode dengan `setAnimationLoop` + `performance.now()`):
+  callback loop ditangkap, jam `performance.now` divirtualkan, satu render per frame.
+- **Capture**: screenshot lewat CDP `Page.captureScreenshot` (≈0,5–1 s/frame pada scene
+  berat) — `page.screenshot()` butuh 2–8 s karena menunggu stabilisasi compositor.
 - **Audio**: tiap VO dinormalkan ke −16 LUFS, dipercepat maksimal 1.6× bila
   melebihi slot segmennya, lalu ditempel pada offset akumulatif `duration`.
   Durasi master selalu dipotong tepat di `totalDuration`.

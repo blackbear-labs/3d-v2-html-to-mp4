@@ -87,7 +87,8 @@ function extractBalanced(src, start) {
 }
 
 function findArrayLiteral(src, name) {
-  const re = new RegExp(`(?:^|[^\\w$.])(?:const|let|var)\\s+${name}\\s*=\\s*\\[`, 'm');
+  // Menerima `const X = [...]` maupun deklarasi bergabung: `const A = 1, X = [...]`.
+  const re = new RegExp(`(?:^|[^\\w$.])${name}\\s*=\\s*\\[`, 'm');
   const m = re.exec(src);
   if (!m) return null;
   const bracket = m.index + m[0].lastIndexOf('[');
@@ -239,7 +240,7 @@ function pickUnit(values, totalMs) {
   if (!nums.length) return 's';
   const max = Math.max(...nums);
   const sum = nums.reduce((a, b) => a + b, 0);
-  if (totalMs && totalMs > 0) {
+  if (totalMs && totalMs > 1000) {
     const sec = totalMs / 1000;
     if (Math.abs(sum - sec) <= Math.max(2, sec * 0.15)) return 's';
     if (Math.abs(sum - totalMs) <= Math.max(2000, totalMs * 0.15)) return 'ms';
@@ -269,9 +270,16 @@ function resolveTotalMs(durationConst, unit, maxEndMs) {
   return Math.round(toMs(durationConst, unit));
 }
 
-function buildSegments(raws, durationConst) {
-  const starts = raws.map((r) => firstNum(r.start, r.from, r.t0, r.at, r.begin));
-  const ends = raws.map((r) => firstNum(r.end, r.to, r.t1, r.finish));
+function buildSegments(raws, durationConst, boundaries) {
+  let starts = raws.map((r) => firstNum(r.start, r.from, r.t0, r.at, r.begin));
+  let ends = raws.map((r) => firstNum(r.end, r.to, r.t1, r.finish));
+
+  // Format lama: SEGT = [0, 12, 25, ...] berisi batas segmen dalam detik.
+  if (Array.isArray(boundaries) && boundaries.length === raws.length + 1) {
+    starts = boundaries.slice(0, -1).map(Number);
+    ends = boundaries.slice(1).map(Number);
+  }
+
   const durs = raws.map((r) => firstNum(r.duration, r.dur, r.length, r.seconds, r.sec));
   const hasTimeline = starts.some((n) => n !== null) || ends.some((n) => n !== null);
 
@@ -315,8 +323,8 @@ function buildSegments(raws, durationConst) {
     startMs = Math.round(startMs);
     cursor = endMs;
 
-    const title = str(raw.title) || str(raw.heading) || `Segmen ${index + 1}`;
-    const subtitle = str(raw.subtitle) || str(raw.text) || str(raw.desc) || str(raw.caption) || str(raw.body);
+    const title = str(raw.title) || str(raw.t) || str(raw.heading) || str(raw.name) || `Segmen ${index + 1}`;
+    const subtitle = str(raw.subtitle) || str(raw.b) || str(raw.text) || str(raw.desc) || str(raw.caption) || str(raw.body) || str(raw.txt);
     const tip = str(raw.tip) || str(raw.note) || str(raw.warning);
     const narration = str(raw.narration) || str(raw.voiceover) || str(raw.vo) || [title, subtitle].filter(Boolean).join('. ');
 
@@ -340,6 +348,18 @@ function buildSegments(raws, durationConst) {
   return { segments, totalDuration, unit };
 }
 
+function parseBoundaries(html) {
+  for (const name of ['SEGT', 'SEG_TIMES', 'BOUNDARIES', 'TIMES']) {
+    const literal = findArrayLiteral(html, name);
+    if (!literal) continue;
+    const parsed = parseArrayLiteral(literal);
+    if (!parsed) continue;
+    const nums = parsed.value.map(Number);
+    if (nums.length >= 2 && nums.every((n) => Number.isFinite(n))) return nums;
+  }
+  return null;
+}
+
 /* ─────────────────────────── main ─────────────────────────── */
 
 function main() {
@@ -351,7 +371,7 @@ function main() {
     process.exit(1);
   }
 
-  const durationConst = findNumericConst(html, 'DURATION');
+  const durationConst = findNumericConst(html, 'DURATION') ?? findNumericConst(html, 'DUR');
   const titleTag = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
 
   let picked = null;
@@ -372,7 +392,7 @@ function main() {
     process.exit(2);
   }
 
-  const { segments, totalDuration, unit } = buildSegments(picked.raws, durationConst);
+  const { segments, totalDuration, unit } = buildSegments(picked.raws, durationConst, parseBoundaries(html));
 
   if (!segments.length) {
     console.error('✖ Storyboard kosong.');
